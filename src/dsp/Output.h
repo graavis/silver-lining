@@ -22,7 +22,8 @@ struct LoudnessMatch {
     void reset() { kIn.reset(); kOut.reset(); accIn = accOut = shortIn = longIn = longOut = seen = 0; gain = target = 1; step = 0; }
     inline void push(double il, double ir, double ol, double orr) { accIn += kIn.power(il, ir); accOut += kOut.power(ol, orr); }
     double inputLufs() const { return powToDb(longIn) - 0.691; }
-    void update(int n, double sr) {
+    // Knobs all at zero: nothing to match, so forget history and settle on exactly 1.
+    void update(int n, double sr, bool transparent) {
         const double dt = n / sr, in = accIn / n, out = accOut / n;
         accIn = accOut = 0;
         shortIn += (1 - std::exp(-dt / 0.1)) * (in - shortIn);
@@ -34,6 +35,7 @@ struct LoudnessMatch {
             if (longOut > 1e-12 && seen > 0.05)
                 target = std::min(4.0, std::max(0.25, std::sqrt(longIn / longOut)));   // +-12 dB
         }
+        if (transparent) { longOut = longIn; target = 1; if (std::abs(gain - 1) < 1e-4) gain = 1; }
         const double next = gain + (1 - std::exp(-dt / 0.25)) * (target - gain);
         step = (next - gain) / n;
     }

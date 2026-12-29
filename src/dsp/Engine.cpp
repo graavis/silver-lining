@@ -56,7 +56,7 @@ void Engine::control() {
 
     an.update(kChunk, sr);
     cl.update(an, clean, dt, kChunk, jump);
-    match.update(kChunk, sr);
+    match.update(kChunk, sr, clean == 0 && heat == 0 && air == 0);
 
     const double ref = match.longIn > 1e-9 ? dbToGain(std::min(9.0, std::max(-9.0, -14.0 - match.inputLufs()))) : 1.0;
     const double airNow = air * (1 - 0.8 * an.harshness);

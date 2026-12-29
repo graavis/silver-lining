@@ -39,6 +39,19 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   target_link_libraries(SilverLining
     PRIVATE silverlining_dsp juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
+
+  # Loads the built plugin like a DAW and checks latency, bypass and session save/restore.
+  juce_add_console_app(hosttest)
+  target_sources(hosttest PRIVATE tools/hosttest.cpp)
+  target_compile_definitions(hosttest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_PLUGINHOST_VST3=1 JUCE_PLUGINHOST_AU=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_link_libraries(hosttest PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+  set_target_properties(hosttest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+
+  juce_add_console_app(uitest)
+  target_sources(uitest PRIVATE tools/uitest.cpp)
+  target_compile_definitions(uitest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_link_libraries(uitest PRIVATE silverlining_dsp juce::juce_audio_utils juce::juce_recommended_config_flags)
+  set_target_properties(uitest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
 else()
   message(STATUS "JUCE folder not found: building only the engine and its tests")
 endif()

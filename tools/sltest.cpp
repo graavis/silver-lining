@@ -117,7 +117,8 @@ int main(int argc, char** argv) {
     for (double sr : rates) { const St in = make("mix", sr, 6); Engine e; e.prepare(sr); double z = -999, b = -999;
         for (int f = 0; f < 4; ++f) z = std::max(z, nullDb(go(in, sr, { 0, 0, 0, f, false }), in, e.latency()));
         for (int f = 0; f < 4; ++f) { Params p = PRE[f]; p.bypass = true; b = std::max(b, nullDb(go(in, sr, p), in, e.latency())); }
-        printf("  %.0f Hz: zero %.0f dB, bypass %.0f dB (-400 = bit-exact)\n", sr, z, b); check(z < -100, "zero null"); check(b < -200, "bypass null"); }
+        printf("  %.0f Hz: zero %.0f dB, bypass %.0f dB (-400 = bit-exact)\n", sr, z, b); check(z < -100, "zero null");
+        for (int f = 0; f < 4; ++f) { Engine w; Params p = PRE[f]; w.setParams(p); w.prepare(sr); run(w, in, 256); w.setParams({ 0, 0, 0, f, false }); const double q = nullDb(run(w, in, 256), in, w.latency(), (size_t) (3 * sr)); check(q < -120, "turned to zero null " + std::to_string(q)); if (f == 0) printf("  turned down to zero while playing, 3 s later: %.0f dB\n", q); } check(b < -200, "bypass null"); }
     }
 
     if (want(3)) {
