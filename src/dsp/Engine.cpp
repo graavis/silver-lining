@@ -56,10 +56,9 @@ void Engine::control() {
     glide(clean, target.clean / 100); glide(heat, target.heat / 100); glide(air, target.air / 100);
 
     an.update(kChunk, sr);
-    cl.update(an, std::pow(clean, 0.75), dt, kChunk, jump);     // audible early on the knob
 
     // blended flavor character
-    double low = 0, lowMid = 0, lowMidF = 0, mid = 0, midF = 0, high = 0, shelf = 0, punchW = 0, airW = 0, widthW = 0, sum = 0, cp[3] {};
+    double low = 0, lowMid = 0, lowMidF = 0, mid = 0, midF = 0, high = 0, shelf = 0, punchW = 0, airW = 0, widthW = 0, sum = 0, cp[3] {}, from = 0, bend = 0, leave = 0, cuts = 0;
     bool moving = clean + heat + air != was;
     for (int f = 0; f < NumFlavors; ++f) {
         const double goal = f == target.flavor ? 1 : 0;
@@ -68,12 +67,14 @@ void Engine::control() {
         const auto& vo = voice(f); const double w = toneW[f];
         low += w * vo.low; lowMid += w * vo.lowMid; lowMidF += w * vo.lowMidF; mid += w * vo.mid; midF += w * vo.midF; high += w * vo.high;
         shelf += w * vo.airShelf; punchW += w * vo.punch; airW += w * vo.air; widthW += w * vo.width; sum += w;
+        from += w * vo.airFrom; bend += w * vo.airBend; leave += w * vo.leaveAlone; cuts += w * vo.cuts;
         for (int i = 0; i < 3; ++i) cp[i] += w * vo.comp[i];
     }
+    cl.update(an, std::pow(clean, 0.75), dt, kChunk, jump, leave, cuts);     // audible early on the knob
     match.update(kChunk, sr, clean == 0 && heat == 0 && air == 0, moving);
 
     const double guard = 1 - 0.45 * an.harshness;           // loosened: the top is tamed, never cancelled
-    const double airEff = air * (0.7 + 0.3 * air) * guard;  // steepens a little towards the top
+    const double airEff = air * (from + bend * air) * guard;
     airDrive = 2.4 * airW * airEff;
     const double ref = match.refIn > 1e-9 ? dbToGain(std::min(9.0, std::max(-9.0, -14.0 - match.inputLufs()))) : 1.0;
     col.update(target.flavor, heat, airDrive, ref, kChunk);

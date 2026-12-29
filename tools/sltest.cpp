@@ -70,7 +70,7 @@ static double tone(const Buf& x, size_t from, size_t n, double f, double sr) { /
     return 2 * std::sqrt(re * re + im * im) / w;
 }
 static const char* FN[] { "Warm", "Punch", "Shine", "Dirt" };
-static const Params PRE[] { { 65, 55, 55, 0, false }, { 45, 55, 40, 1, false }, { 55, 35, 50, 2, false }, { 55, 55, 55, 3, false } };
+static const Params PRE[] { { 60, 65, 50, 0, false }, { 45, 55, 40, 1, false }, { 55, 35, 50, 2, false }, { 55, 55, 55, 3, false } };
 
 static int renderFile(char** a) {
     FILE* f = fopen(a[0], "rb"); if (!f) return 1;

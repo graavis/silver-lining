@@ -3,7 +3,7 @@
 #include "Engine.h"
 
 static const char* const flavorNames[] { "A Warm", "B Punch", "C Shine", "D Dirt" };
-static const float flavorStart[4][3] { { 65, 55, 55 }, { 45, 55, 40 }, { 55, 35, 50 }, { 55, 55, 55 } };
+static const float flavorStart[4][3] { { 60, 65, 50 }, { 45, 55, 40 }, { 55, 35, 50 }, { 55, 55, 55 } };
 static const char* const knobIds[] { "clean", "heat", "air" };
 static const char* const knobNames[] { "Clean", "Heat", "Air" };
 

@@ -1,6 +1,6 @@
 #!/bin/sh
 # song.sh <sltest binary> <prefix>: render the reference clip per flavor at start values, 50 and 100 (all in parallel)
-cd "$(dirname "$0")/.." || exit 1; S=build-test/song
+cd "$(dirname "$0")/.." || exit 1; S=${SONG:-build-test/song}
 i=0; for n in Warm Punch Shine Dirt; do
   for k in "20 20 20" "50 50 50" "100 100 100" start; do
     if [ "$k" = start ]; then f=$(echo "$3" | cut -d, -f$((i+1))); t=start; else f=$k; t=${k%% *}; fi

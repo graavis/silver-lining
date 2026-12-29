@@ -97,8 +97,8 @@ struct Clean {
         for (double& v : gainT) v = 0;
         apply(0, 1, true);
     }
-    void apply(double amount, int n, bool jump) {
-        for (int i = 0; i < D; ++i) { appD[i] = cutD[i] * amount; dyn[i].set([&](Svf& s) { s.bell(gD[i], i < 3 ? 1.8 : 2.0, appD[i]); }, n, jump); }
+    void apply(double amount, int n, bool jump, double cuts = 1) {
+        for (int i = 0; i < D; ++i) { appD[i] = cutD[i] * amount * cuts; dyn[i].set([&](Svf& s) { s.bell(gD[i], i < 3 ? 1.8 : 2.0, appD[i]); }, n, jump); }
         for (int i = 0; i < T; ++i) {
             appT[i] = gainT[i] * amount;
             ton[i].set([&](Svf& s) {
@@ -108,7 +108,7 @@ struct Clean {
             }, n, jump);
         }
     }
-    void update(const Analyser& an, double amount, double dt, int n, bool jump) {
+    void update(const Analyser& an, double amount, double dt, int n, bool jump, double leaveAlone, double cuts) {
         if (an.active) {
             // a cut happens only when a band sticks out in both the quick and the calmer view, so drum hits do not pump
             auto base = [&](const double* d, bool mud) {
@@ -126,11 +126,13 @@ struct Clean {
             static const double lo[T] { 50, 200, 700, 2400, 5500 }, hi[T] { 160, 520, 2200, 5200, 14000 },
                                 most[T] { 5, 6, 6, 6, 9 }, share[T] { 0.6, 0.75, 0.75, 0.5, 0.75 };
             for (int i = 0; i < T; ++i) {
-                const double tgt = std::min(most[i], std::max(-6.0, -share[i] * an.region(an.devSlow, lo[i], hi[i]))) * an.confidence;
+                const double dev = an.region(an.devSlow, lo[i], hi[i]);
+                const double off = dev > leaveAlone ? dev - leaveAlone : dev < -leaveAlone ? dev + leaveAlone : 0.0;
+                const double tgt = std::min(most[i], std::max(-6.0, -share[i] * off)) * an.confidence;
                 gainT[i] += (1 - std::exp(-dt / 1.5)) * (tgt - gainT[i]);
             }
         }
-        apply(amount, n, jump);
+        apply(amount, n, jump, cuts);
     }
     inline void tick(double& l, double& r) {
         for (auto& f : dyn) f.tick(l, r);

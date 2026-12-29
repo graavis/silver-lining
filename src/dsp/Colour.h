@@ -15,17 +15,20 @@ struct FlavorVoice {
     double low, lowMid, lowMidF, mid, midF, high;
     double comp[3], punch;               // compression per band, attack lift
     double air, evenAir, airFreq, airShelf, width;
+    double airFrom, airBend;             // knob curve of Air: a * (airFrom + airBend * a)
+    double leaveAlone;                   // Clean's tonal balance ignores deviations up to this many dB
+    double cuts;                         // depth of Clean's mud and harshness cuts
 };
 inline const FlavorVoice& voice(int f) {
     static const FlavorVoice v[NumFlavors] {
         // Warm: thick lows and low mids, rounded top
-        { 15,  0, 0.85, -2.0,  7000,   3.0, 10.0, 330,  7.0,  850,  0.5,  { 0.95, 1.10, 1.00 }, 0.0,  1.00, 0.75, 4000, 7.0, 1.9 },
+        { 15,  0, 0.85, -1.0, 11000,   3.8,  5.0, 340,  4.0, 1900, -1.6,  { 1.10, 1.30, 1.25 }, 0.0,  0.42, 0.75, 4000, 1.8, 1.3,  0.70, 0.30, 2.5, 0.4 },
         // Punch: tight lows, forward mids, attacks jump out
-        { 13,  0, 0.75,  0.0,  9000,   1.0, -3.0, 280,  4.0, 2300,  1.0,  { 1.00, 1.00, 0.85 }, 1.0,  0.85, 0.45, 4000, 6.0, 1.6 },
+        { 13,  0, 0.75,  0.0,  9000,   1.0, -3.0, 280,  4.0, 2300,  1.0,  { 1.00, 1.00, 0.85 }, 1.0,  0.85, 0.45, 4000, 6.0, 1.6,  0.70, 0.30, 0.0, 1.0 },
         // Shine: bright, wide, open
-        {  9,  0, 0.70,  3.0, 14000,  -1.0, -2.5, 380,  0.5, 3200,  3.5,  { 0.75, 0.80, 0.90 }, 0.2,  1.00, 0.60, 5000, 4.5, 2.6 },
+        {  9,  0, 0.70,  3.0, 14000,  -1.0, -2.5, 380,  0.5, 3200,  1.3,  { 0.75, 0.80, 0.90 }, 0.2,  0.76, 0.60, 5000, 2.6, 2.6,  1.10, -0.50, 0.0, 1.0 },
         // Dirt: dense and thick, crunch only at the very top of Heat
-        {  9, 20, 0.50, -1.5,  6000,   1.0,  5.0, 480,  3.0,  950, -0.5,  { 1.00, 1.15, 1.10 }, 0.3,  0.85, 0.70, 4200, 6.5, 1.8 },
+        {  9, 20, 0.50, -1.5,  6000,   1.0,  5.0, 480,  3.0,  950, -0.5,  { 1.00, 1.15, 1.10 }, 0.3,  0.85, 0.70, 4200, 6.5, 1.8,  0.70, 0.30, 0.0, 1.0 },
     };
     return v[f];
 }

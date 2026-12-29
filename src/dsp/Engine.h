@@ -7,7 +7,7 @@
 
 namespace sl {
 
-struct Params { double clean = 65, heat = 55, air = 55; int flavor = Warm; bool bypass = false; };
+struct Params { double clean = 60, heat = 65, air = 50; int flavor = Warm; bool bypass = false; };
 
 class Engine {
 public:

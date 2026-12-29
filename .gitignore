@@ -6,3 +6,5 @@ JUCE/
 *.wav
 previews/
 previews-v1/
+reference/
+previews-v2/
