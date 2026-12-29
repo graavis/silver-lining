@@ -1,5 +1,7 @@
 # Silver Lining
 
+> if your song is bad and your mix is bad maybe this can save it. no guarantees
+
 Three knobs that make music sound better, at the same loudness.
 
 ![The Silver Lining window](docs/window.png)
