@@ -26,20 +26,21 @@ static St make(const std::string& k, double sr, double secs) {
         if (k == "sine") l = r = 0.25 * std::sin(2 * kPi * 1000 * t);
         else if (k == "noise") { l = 0.15 * u(rng); r = 0.15 * u(rng); }
         else if (k == "pink") { l = pink(0); r = pink(1); }
-        else if (k == "drums" || k == "mix" || k == "hot") {
+        else if (k == "drums" || k == "overdrums" || k == "mix" || k == "hot") {
             const double p = std::fmod(t, 0.5), q = std::fmod(t + 0.25, 1.0) - 0.25 + (std::fmod(t + 0.25, 1.0) < 0.25 ? 1 : 0), h = std::fmod(t, 0.125);
             const double kick = 0.7 * std::exp(-p * 9) * std::sin(2 * kPi * (50 * p + 6 * (1 - std::exp(-p * 40))));
             const double w = u(rng), hi = w - hp; hp = w;
             const double sn = q >= 0 && q < 0.4 ? 0.35 * std::exp(-q * 18) * (0.6 * w + 0.6 * std::sin(2 * kPi * 190 * q)) : 0;
             const double hat = 0.07 * std::exp(-h * 60) * hi;
             l = kick + sn + hat * 0.7; r = kick + sn + hat;
-            if (k != "drums") {
+            if (k == "mix" || k == "hot") {
                 double c = 0, c2 = 0;
                 for (double f : { 110.0, 220.0, 277.2, 329.6 }) for (int m = 1; m < 24 && f * m < 0.4 * sr; ++m) {
                     c += std::sin(2 * kPi * f * m * t) / m; c2 += std::sin(2 * kPi * f * 1.003 * m * t + m) / m; }
                 l = 0.6 * l + 0.05 * c + 0.3 * pink(0); r = 0.6 * r + 0.05 * c2 + 0.3 * pink(1);
             }
             if (k == "hot") { l *= 3; r *= 3; }
+            if (k == "drums") { l *= 0.4; r *= 0.4; }   // peaks near -6 dBFS; "overdrums" peaks above 0 dBFS
         }
         s.l[i] = (float) l; s.r[i] = (float) r;
     }
@@ -69,7 +70,7 @@ static double tone(const Buf& x, size_t from, size_t n, double f, double sr) { /
     return 2 * std::sqrt(re * re + im * im) / w;
 }
 static const char* FN[] { "Warm", "Punch", "Shine", "Dirt" };
-static const Params PRE[] { { 55, 45, 30, 0, false }, { 40, 70, 45, 1, false }, { 70, 20, 80, 2, false }, { 25, 95, 55, 3, false } };
+static const Params PRE[] { { 65, 55, 55, 0, false }, { 45, 55, 40, 1, false }, { 55, 35, 50, 2, false }, { 55, 55, 55, 3, false } };
 
 static int renderFile(char** a) {
     FILE* f = fopen(a[0], "rb"); if (!f) return 1;
@@ -97,14 +98,14 @@ int main(int argc, char** argv) {
     if (want(1) || want(7)) {
     printf("\n[1] No NaN/inf, ceiling, loudness match, block-size independence\n");
     double hi = -999;
-    for (double sr : rates) for (const char* k : { "sine", "noise", "pink", "drums", "mix", "hot" }) {
+    for (double sr : rates) for (const char* k : { "sine", "noise", "pink", "drums", "overdrums", "mix", "hot" }) {
         if ((onlyRate > 0 && sr != onlyRate) || (onlySig && strcmp(k, onlySig))) continue;
         const St in = make(k, sr, 12);
         if (want(1)) for (int f = 0; f < 4; ++f) {
             const St o = go(in, sr, PRE[f]); const double pk = db(peak(o)), d = lufs(o, sr, 4) - lufs(in, sr, 4);
             const std::string id = std::string(k) + " " + FN[f] + " " + std::to_string((int) sr);
             check(finite(o), id + " finite"); check(pk <= -0.9999, id + " ceiling " + std::to_string(pk)); hi = std::max(hi, pk);
-            if (strcmp(k, "hot")) { check(std::abs(d) <= 1, id + " loudness " + std::to_string(d)); }
+            if (strcmp(k, "hot") && strcmp(k, "overdrums")) { check(std::abs(d) <= 1, id + " loudness " + std::to_string(d)); }
             printf("  %5.0f %-6s %-6s loudness change %+5.2f dB  peak %6.2f dBFS\n", sr, k, FN[f], d, pk);
         }
         if (want(7)) for (int bs : { 1, 17, 64, 1024, 4096 }) { const St a = go(in, sr, PRE[bs % 4], bs), b = go(in, sr, PRE[bs % 4], 256); check(nullDb(a, b, 0) < -200, "block " + std::to_string(bs)); }

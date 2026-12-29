@@ -29,6 +29,14 @@ int main(int argc, char** argv) {
     check(found.size() == 1, "found in " + juce::String(argv[1])); if (found.isEmpty()) return 1;
     printf("  name '%s', maker '%s', version %s\n", found[0]->name.toRawUTF8(), found[0]->manufacturerName.toRawUTF8(), found[0]->version.toRawUTF8());
     auto make = [&](double sr) { juce::String err; auto p = fm.createPluginInstance(*found[0], sr, 512, err); if (!p) printf("  %s\n", err.toRawUTF8()); else p->prepareToPlay(sr, 512); return p; };
+    // --save FILE / --load FILE: carry a session from one plugin version to the next
+    if (argc == 5) {
+        const char* ids[] { "Clean", "Heat", "Air", "Flavor" }; const float v[] { 0.37f, 0.81f, 0.123f, 1.0f / 3.0f }; const juce::File f(juce::String::fromUTF8(argv[4])); auto p = make(48000); if (!p) return 1; juce::MemoryBlock m;
+        const auto in = music(48000, 0.2);
+        if (juce::String(argv[3]) == "--save") { for (int i = 0; i < 4; ++i) par(*p, ids[i])->setValue(v[i]); run(*p, in, 512); juce::MessageManager::getInstance()->runDispatchLoopUntil(150); p->getStateInformation(m); f.replaceWithData(m.getData(), m.getSize()); return 0; }
+        f.loadFileAsData(m); p->setStateInformation(m.getData(), (int) m.getSize()); juce::MessageManager::getInstance()->runDispatchLoopUntil(150); run(*p, in, 512);
+        double w = 0; for (int i = 0; i < 4; ++i) w = juce::jmax(w, (double) std::abs(par(*p, ids[i])->getValue() - v[i])); check(m.getSize() > 0 && w < 1e-6, "opens a session saved by the older version, largest error " + juce::String(w, 9)); return fails;
+    }
     for (double sr : { 44100.0, 48000.0, 96000.0 }) {
         auto p = make(sr); if (!p) return 1; const auto in = music(sr, 4); const int lat = p->getLatencySamples(), from = (int) sr;
         const int want = sr < 45000 ? 120 : sr < 50000 ? 126 : 198; check(lat == want, juce::String(sr) + " Hz latency reported " + juce::String(lat));

@@ -7,16 +7,25 @@ namespace sl {
 
 enum Flavor { Warm = 0, Punch, Shine, Dirt, NumFlavors };
 
+// Everything that makes a flavor a flavor. Tone values are dB at full character.
 struct FlavorVoice {
-    double maxDrive, preDb, lowDb, midF, midDb, highDb, evenAir, airFreq;
+    double driveDb, crunchDb;            // drive at Heat 100, extra drive that only arrives in the top quarter
+    double blend;                        // how much of the saturated signal is mixed in (parallel)
+    double preDb, smoothHz;              // treble tilt into the shaper, upper limit of the added harmonics
+    double low, lowMid, lowMidF, mid, midF, high;
+    double comp[3], punch;               // compression per band, attack lift
+    double air, evenAir, airFreq, airShelf, width;
 };
 inline const FlavorVoice& voice(int f) {
     static const FlavorVoice v[NumFlavors] {
-        //drive pre  low  midF  mid  high  even  airF
-        { 4.0, -1.5, 1.2,  350, 0.4, -1.0, 0.70, 4000 },  // Warm: soft, even harmonics
-        { 5.5,  0.0, 1.0, 2800, 0.9,  0.2, 0.45, 4000 },  // Punch: dense, transients kept
-        { 2.4,  4.0, 0.0,  300,-0.6,  1.4, 0.60, 5000 },  // Shine: light, bright
-        { 13.,  1.5, 0.4, 1300, 1.4, -1.2, 0.35, 3500 },  // Dirt: hard, gritty
+        // Warm: thick lows and low mids, rounded top
+        { 15,  0, 0.85, -2.0,  7000,   3.0, 10.0, 330,  7.0,  850,  0.5,  { 0.95, 1.10, 1.00 }, 0.0,  1.00, 0.75, 4000, 7.0, 1.9 },
+        // Punch: tight lows, forward mids, attacks jump out
+        { 13,  0, 0.75,  0.0,  9000,   1.0, -3.0, 280,  4.0, 2300,  1.0,  { 1.00, 1.00, 0.85 }, 1.0,  0.85, 0.45, 4000, 6.0, 1.6 },
+        // Shine: bright, wide, open
+        {  9,  0, 0.70,  3.0, 14000,  -1.0, -2.5, 380,  0.5, 3200,  3.5,  { 0.75, 0.80, 0.90 }, 0.2,  1.00, 0.60, 5000, 4.5, 2.6 },
+        // Dirt: dense and thick, crunch only at the very top of Heat
+        {  9, 20, 0.50, -1.5,  6000,   1.0,  5.0, 480,  3.0,  950, -0.5,  { 1.00, 1.15, 1.10 }, 0.3,  0.85, 0.70, 4200, 6.5, 1.8 },
     };
     return v[f];
 }
@@ -26,7 +35,7 @@ inline float shape(int f, float x) {
         case Warm:  { constexpr float b = 0.35f, tb = 0.33637554f, k = 1.0f / (1.0f - tb * tb); return (std::tanh(x + b) - tb) * k; }
         case Punch: return std::tanh(x);
         case Shine: { constexpr float b = 0.12f, sb = 0.11914524f; const float t = x + b; return (t / std::sqrt(1.0f + t * t) - sb) * 1.0216774f; }
-        default:    { const float t = x + 0.12f, q = t * t; return t / std::sqrt(std::sqrt(1.0f + q * q)) - 0.11999378f; }
+        default:    { constexpr float b = 0.25f, tb = 0.24491866f, k = 1.0f / (1.0f - tb * tb); return (std::tanh(x + b) - tb) * k; }
     }
 }
 
@@ -34,7 +43,7 @@ struct Colour {
     double sr4 = 192000;
     // per flavor filters
     struct Voice {
-        Svf pre, post;              // tilt before the shaper, inverse tilt after
+        Svf pre, post, smooth;      // tilt before the shaper, inverse tilt after, harmonics limit
         double weight = 0, drive = 1, driveStep = 0, makeup = 1, makeupStep = 0;
         bool idle = true;
     } v[NumFlavors];
@@ -49,6 +58,7 @@ struct Colour {
         sr4 = sr * 4;
         for (int f = 0; f < NumFlavors; ++f) {
             v[f].pre.highShelf(Svf::warp(3000, sr4), 0.7071, voice(f).preDb);
+            v[f].smooth.lowpass(Svf::warp(voice(f).smoothHz, sr4), 0.6);
             v[f].post.highShelf(Svf::warp(3000, sr4), 0.7071, -voice(f).preDb * 0.8);
         }
         low.highpass(Svf::warp(120, sr4), 0.7071);
@@ -58,7 +68,7 @@ struct Colour {
         weightStep = 1.0 / (0.05 * sr4);
         reset(0);
     }
-    void clearVoice(Voice& x) { x.pre.reset(); x.post.reset(); x.driveStep = x.makeupStep = 0; }
+    void clearVoice(Voice& x) { x.pre.reset(); x.post.reset(); x.smooth.reset(); x.driveStep = x.makeupStep = 0; }
     void reset(int f) {
         flavor = f;
         for (int i = 0; i < NumFlavors; ++i) { clearVoice(v[i]); v[i].weight = i == f ? 1 : 0; v[i].idle = i != f; v[i].drive = 0; v[i].makeup = 1; }
@@ -82,7 +92,7 @@ struct Colour {
             w += p; m += p * y; e += p * y * y;
         }
         m /= w; e = e / w - m * m;
-        return std::min(6.0, std::max(0.7, s / std::sqrt(std::max(1e-12, e))));
+        return std::min(24.0, std::max(0.7, s / std::sqrt(std::max(1e-12, e))));
     }
 
     // called once per control chunk of n base-rate samples. heat, airAmt 0..1; ref = level reference gain
@@ -101,7 +111,8 @@ struct Colour {
             auto& x = v[f];
             const double w = x.weight + 1e-9; af += w * voice(f).airFreq; ev += w * voice(f).evenAir; ws += w;
             if (x.idle) continue;
-            const double d = std::pow(voice(f).maxDrive, heat) * ref;
+            const double top = clamp01((heat - 0.72) / 0.28);
+            const double d = dbToGain(voice(f).driveDb * heat + voice(f).crunchDb * top * top) * ref;
             const double m = makeupFor(f, d, rms);
             if (x.drive <= 0) { x.drive = d; x.makeup = m; }
             x.driveStep = (d - x.drive) / steps;
@@ -127,7 +138,8 @@ struct Colour {
             const double id = 1.0 / x.drive;
             const double sl = x.post.tick(0, shape(f, (float) (x.drive * x.pre.tick(0, bl))) * id);
             const double sr = x.post.tick(1, shape(f, (float) (x.drive * x.pre.tick(1, br))) * id);
-            hl += x.weight * (x.makeup * sl - bl); hr += x.weight * (x.makeup * sr - br);
+            const double w = x.weight * voice(f).blend;
+            hl += w * x.smooth.tick(0, x.makeup * sl - bl); hr += w * x.smooth.tick(1, x.makeup * sr - br);
         }
         mix += mixStep;
         hl = mix * dc.tick(0, hl); hr = mix * dc.tick(1, hr);
@@ -138,7 +150,7 @@ struct Colour {
         env += (p > env ? envA : envR) * (p - env);
         const double ie = 1.0 / (1.5 * env + 1e-6);
         air += airStep;
-        const double g = 0.9 * air * env;
+        const double g = 0.9 * air * env;   // air can exceed 1 at the top of the knob
         hl += airOut.tick(0, excite(al * ie)) * g;
         hr += airOut.tick(1, excite(ar * ie)) * g;
         outL = (float) hl; outR = (float) hr;

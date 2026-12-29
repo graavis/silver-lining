@@ -27,9 +27,9 @@ void Engine::prepare(double sampleRate) {
     osDelay.prepare(osLatency); refDelay.prepare(osLatency);
     an.prepare(sr); cl.prepare(sr); col.prepare(sr); match.prepare(sr); lim.prepare(sr);
     bypassDelay.prepare(latency());
-    gLow = Svf::warp(110, sr); gHigh = Svf::warp(8000, sr); gAir = Svf::warp(11000, sr);
+    gLow = Svf::warp(110, sr); gHigh = Svf::warp(8000, sr); gAir = Svf::warp(10000, sr);
     widthHp.highpass(Svf::warp(5000, sr), 0.7071);
-    decor.bandpass(Svf::warp(9000, sr), 0.5);
+    comp.prepare(sr); diffuse.prepare(sr);
     auto k = [&](double t) { return 1 - std::exp(-1.0 / (t * sr)); };
     kFa = k(0.001); kFr = k(0.05); kSa = k(0.03); kSr = k(0.12); kP = k(0.0015);
     reset();
@@ -39,9 +39,9 @@ void Engine::reset() {
     for (int c = 0; c < 2; ++c) { up1[c].reset(); up2[c].reset(); dn1[c].reset(); dn2[c].reset(); hold[c] = 0; }
     osDelay.reset(); refDelay.reset(); bypassDelay.reset();
     an.reset(); cl.reset(); col.reset(target.flavor); match.reset(); lim.reset();
-    for (GlideSvf* f : { &toneLow, &toneMid, &toneHigh, &airShelf }) f->reset();
-    widthHp.reset(); decor.reset();
-    envFast = envSlow = punch = 0; pos = 0; fresh = true;
+    for (GlideSvf* f : { &toneLow, &toneLowMid, &toneMid, &toneHigh, &airShelf }) f->reset();
+    widthHp.reset(); comp.reset(); diffuse.reset();
+    envFast = envSlow = punch = 0; airDrive = 0; pos = 0; fresh = true;
 }
 
 void Engine::control() {
@@ -51,30 +51,48 @@ void Engine::control() {
         t = clamp01(t);
         if (fresh || std::abs(t - v) < 1e-4) v = t; else v += (1 - std::exp(-dt / 0.03)) * (t - v);
     };
-    col.endChunk(heat, air * (1 - 0.8 * an.harshness));
+    col.endChunk(heat, airDrive);
+    const double was = clean + heat + air;
     glide(clean, target.clean / 100); glide(heat, target.heat / 100); glide(air, target.air / 100);
 
     an.update(kChunk, sr);
-    cl.update(an, clean, dt, kChunk, jump);
-    match.update(kChunk, sr, clean == 0 && heat == 0 && air == 0);
+    cl.update(an, std::pow(clean, 0.75), dt, kChunk, jump);     // audible early on the knob
 
-    const double ref = match.longIn > 1e-9 ? dbToGain(std::min(9.0, std::max(-9.0, -14.0 - match.inputLufs()))) : 1.0;
-    const double airNow = air * (1 - 0.8 * an.harshness);
-    col.update(target.flavor, heat, airNow, ref, kChunk);
-
-    double low = 0, mid = 0, high = 0, midF = 0, sum = 0;
+    // blended flavor character
+    double low = 0, lowMid = 0, lowMidF = 0, mid = 0, midF = 0, high = 0, shelf = 0, punchW = 0, airW = 0, widthW = 0, sum = 0, cp[3] {};
+    bool moving = clean + heat + air != was;
     for (int f = 0; f < NumFlavors; ++f) {
-        if (fresh) toneW[f] = f == target.flavor ? 1 : 0;
-        else toneW[f] += (1 - std::exp(-dt / 0.03)) * ((f == target.flavor ? 1.0 : 0.0) - toneW[f]);
+        const double goal = f == target.flavor ? 1 : 0;
+        if (jump || std::abs(goal - toneW[f]) < 1e-4) toneW[f] = goal;
+        else { toneW[f] += (1 - std::exp(-dt / 0.03)) * (goal - toneW[f]); moving = true; }
         const auto& vo = voice(f); const double w = toneW[f];
-        low += w * vo.lowDb; mid += w * vo.midDb; high += w * vo.highDb; midF += w * vo.midF; sum += w;
+        low += w * vo.low; lowMid += w * vo.lowMid; lowMidF += w * vo.lowMidF; mid += w * vo.mid; midF += w * vo.midF; high += w * vo.high;
+        shelf += w * vo.airShelf; punchW += w * vo.punch; airW += w * vo.air; widthW += w * vo.width; sum += w;
+        for (int i = 0; i < 3; ++i) cp[i] += w * vo.comp[i];
     }
-    toneLow.set([&](Svf& s) { s.lowShelf(gLow, 0.7071, low * heat); }, kChunk, jump);
-    toneMid.set([&](Svf& s) { s.bell(Svf::warp(midF / sum, sr), 0.7, mid * heat); }, kChunk, jump);
-    toneHigh.set([&](Svf& s) { s.highShelf(gHigh, 0.7071, high * heat); }, kChunk, jump);
-    airShelf.set([&](Svf& s) { s.highShelf(gAir, 0.6, 2.2 * airNow); }, kChunk, jump);
-    widthNow = jump ? airNow : widthTgt; widthTgt = airNow; widthInc = (widthTgt - widthNow) / kChunk;
-    punchAmt = 0.45 * heat * toneW[Punch];
+    match.update(kChunk, sr, clean == 0 && heat == 0 && air == 0, moving);
+
+    const double guard = 1 - 0.45 * an.harshness;           // loosened: the top is tamed, never cancelled
+    const double airEff = air * (0.7 + 0.3 * air) * guard;  // steepens a little towards the top
+    airDrive = 2.4 * airW * airEff;
+    const double ref = match.refIn > 1e-9 ? dbToGain(std::min(9.0, std::max(-9.0, -14.0 - match.inputLufs()))) : 1.0;
+    col.update(target.flavor, heat, airDrive, ref, kChunk);
+
+    // compression follows Heat, with a smaller part from the overall character
+    const double character = std::pow(0.5 * heat + 0.25 * clean + 0.25 * air, 0.72);
+    const double squeeze = 0.78 * std::pow(heat, 0.8) + 0.22 * character;
+    for (double& c : cp) c = std::min(1.0, c * squeeze);
+    comp.update(cp, kChunk, sr, an.active);
+
+    const double tone = 1.35 * character;
+    toneLow.set([&](Svf& s) { s.lowShelf(gLow, 0.7071, low * tone); }, kChunk, jump);
+    toneLowMid.set([&](Svf& s) { s.bell(Svf::warp(lowMidF / sum, sr), 0.7, lowMid * tone); }, kChunk, jump);
+    toneMid.set([&](Svf& s) { s.bell(Svf::warp(midF / sum, sr), 0.6, mid * tone); }, kChunk, jump);
+    toneHigh.set([&](Svf& s) { s.highShelf(gHigh, 0.6, high * tone); }, kChunk, jump);
+    airShelf.set([&](Svf& s) { s.highShelf(gAir, 0.6, shelf * airEff); }, kChunk, jump);
+    const double wide = widthW * airEff;
+    widthNow = jump ? wide : widthTgt; widthTgt = wide; widthInc = (widthTgt - widthNow) / kChunk;
+    punchAmt = 0.8 * heat * punchW;
 
     wetStep = ((target.bypass ? -1.0 : 1.0)) / (0.02 * sr);
     if (fresh) wet = target.bypass ? 0 : 1;
@@ -93,6 +111,7 @@ inline void Engine::sample(float& l, float& r, bool stereo) {
     double x[2] { l, r };
     an.push(x[0], x[1]);
     cl.tick(x[0], x[1]);
+    comp.tick(x[0], x[1]);
 
     // Punch flavor: lift attacks a little before saturation
     const double p = std::max(std::abs(x[0]), std::abs(x[1]));
@@ -113,13 +132,13 @@ inline void Engine::sample(float& l, float& r, bool stereo) {
     }
     osDelay.tick(s[0], s[1]);
     double y[2] { (double) s[0] + diff[0], (double) s[1] + diff[1] };
-    toneLow.tick(y[0], y[1]); toneMid.tick(y[0], y[1]); toneHigh.tick(y[0], y[1]); airShelf.tick(y[0], y[1]);
+    toneLow.tick(y[0], y[1]); toneLowMid.tick(y[0], y[1]); toneMid.tick(y[0], y[1]); toneHigh.tick(y[0], y[1]); airShelf.tick(y[0], y[1]);
 
     // width: only the side signal of the highs changes, so the mono sum stays the same
     widthNow += widthInc;
     if (stereo) {
         const double m = 0.5 * (y[0] + y[1]), sd = 0.5 * (y[0] - y[1]);
-        const double add = widthNow * (0.45 * widthHp.tick(0, sd) + 0.12 * decor.tick(0, widthHp.tick(1, m)));
+        const double add = widthNow * (2.6 * widthHp.tick(0, sd) + 0.40 * diffuse.tick(widthHp.tick(1, m)));
         y[0] += add; y[1] -= add;
     }
 

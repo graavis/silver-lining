@@ -1,6 +1,6 @@
 # Silver Lining
 
-Three knobs (Clean, Heat, Air) and four flavors that make music sound better at the same loudness. AU and VST3, built with JUCE 9.
+Three knobs (Clean, Heat, Air) and four flavors that make music sound better at the same loudness: adaptive EQ, three-band compression, gentle saturation, exciter and width. AU and VST3, built with JUCE 9.
 
 - `src/dsp` sound engine, plain C++17 with no framework
 - `src/plugin` JUCE wrapper and a plain temporary window
@@ -17,3 +17,9 @@ CMake 3.22 or newer, then:
 `hosttest` loads the finished AU or VST3 like a DAW does; `uitest` draws the window.
 
 JUCE is used under the AGPLv3 for private testing. The project's own license is still to be decided, before publishing.
+
+## Tuning tools
+
+- `tools/song.sh` renders a clip through every flavor at several knob settings (needs `build-test/song/in.f32`, 44.1 kHz stereo float)
+- `tools/measure.cpp` compares renders with the original: tone per band, crest, dynamics, width, mono
+- `tools/thd.cpp` measures distortion

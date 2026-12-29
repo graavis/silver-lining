@@ -2,11 +2,12 @@
 #pragma once
 #include "Clean.h"
 #include "Colour.h"
+#include "Dynamics.h"
 #include "Output.h"
 
 namespace sl {
 
-struct Params { double clean = 55, heat = 45, air = 30; int flavor = Warm; bool bypass = false; };
+struct Params { double clean = 65, heat = 55, air = 55; int flavor = Warm; bool bypass = false; };
 
 class Engine {
 public:
@@ -28,7 +29,7 @@ private:
     Params target;
     bool fresh = true;
     int pos = 0;
-    double clean = 0, heat = 0, air = 0, wet = 1, wetStep = 0, widthNow = 0, widthTgt = 0, widthInc = 0, punchAmt = 0;
+    double clean = 0, heat = 0, air = 0, wet = 1, wetStep = 0, widthNow = 0, widthTgt = 0, widthInc = 0, punchAmt = 0, airDrive = 0;
     double toneW[NumFlavors] {};
 
     Halfband hb1, hb2;
@@ -38,9 +39,9 @@ private:
     int osLatency = 0;
     Delay osDelay, refDelay, bypassDelay;
 
-    Analyser an; Clean cl; Colour col; LoudnessMatch match; Limiter lim;
-    GlideSvf toneLow, toneMid, toneHigh, airShelf;
-    Svf widthHp, decor;
+    Analyser an; Clean cl; MultiComp comp; Diffuser diffuse; Colour col; LoudnessMatch match; Limiter lim;
+    GlideSvf toneLow, toneLowMid, toneMid, toneHigh, airShelf;
+    Svf widthHp;
     double gLow = 0, gHigh = 0, gAir = 0;
     double envFast = 0, envSlow = 0, punch = 0, kFa = 0, kFr = 0, kSa = 0, kSr = 0, kP = 0;
 };

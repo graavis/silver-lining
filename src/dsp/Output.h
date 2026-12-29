@@ -16,24 +16,26 @@ struct KWeight {
 
 struct LoudnessMatch {
     KWeight kIn, kOut;
-    double accIn = 0, accOut = 0, shortIn = 0, longIn = 0, longOut = 0, seen = 0;
+    double accIn = 0, accOut = 0, shortIn = 0, longIn = 0, longOut = 0, seen = 0, refIn = 0, refSeen = 0;
     double gain = 1, step = 0, target = 1;
     void prepare(double sr) { kIn.prepare(sr); kOut.prepare(sr); reset(); }
-    void reset() { kIn.reset(); kOut.reset(); accIn = accOut = shortIn = longIn = longOut = seen = 0; gain = target = 1; step = 0; }
+    void reset() { kIn.reset(); kOut.reset(); accIn = accOut = shortIn = longIn = longOut = seen = refIn = refSeen = 0; gain = target = 1; step = 0; }
     inline void push(double il, double ir, double ol, double orr) { accIn += kIn.power(il, ir); accOut += kOut.power(ol, orr); }
-    double inputLufs() const { return powToDb(longIn) - 0.691; }
+    double inputLufs() const { return powToDb(refIn) - 0.691; }
     // Knobs all at zero: nothing to match, so forget history and settle on exactly 1.
-    void update(int n, double sr, bool transparent) {
+    void update(int n, double sr, bool transparent, bool moving) {
         const double dt = n / sr, in = accIn / n, out = accOut / n;
         accIn = accOut = 0;
         shortIn += (1 - std::exp(-dt / 0.1)) * (in - shortIn);
         const double st = powToDb(shortIn) - 0.691;
         if (st > -60 && st > inputLufs() - 25) {              // frozen in silence and very quiet gaps
+            refSeen += dt; refIn += (1 - std::exp(-dt / std::min(2.0, std::max(dt, refSeen)))) * (in - refIn);
+            if (moving) seen = std::min(seen, 0.3);           // knob or flavor changed: listen afresh
             seen += dt;
             const double a = 1 - std::exp(-dt / std::min(2.0, std::max(dt, seen)));
             longIn += a * (in - longIn); longOut += a * (out - longOut);
             if (longOut > 1e-12 && seen > 0.05)
-                target = std::min(4.0, std::max(0.25, std::sqrt(longIn / longOut)));   // +-12 dB
+                target = std::min(6.0, std::max(0.1667, std::sqrt(longIn / longOut)));   // +-15 dB
         }
         if (transparent) { longOut = longIn; target = 1; if (std::abs(gain - 1) < 1e-4) gain = 1; }
         const double next = gain + (1 - std::exp(-dt / 0.25)) * (target - gain);

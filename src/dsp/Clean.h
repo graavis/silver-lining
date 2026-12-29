@@ -53,7 +53,7 @@ struct Analyser {
     void levels(const double* e, double* dev) {
         double L[N], top = -200, mean = 0;
         for (int i = 0; i < N; ++i) { L[i] = powToDb(e[i]) - target[i]; top = std::max(top, L[i]); }
-        for (int i = 0; i < N; ++i) { L[i] = std::max(L[i], top - 36); mean += L[i] / N; }
+        for (int i = 0; i < N; ++i) { L[i] = std::max(L[i], top - 48); mean += L[i] / N; }
         for (int i = 0; i < N; ++i) dev[i] = L[i] - mean;
     }
     void update(int n, double sr) {
@@ -69,19 +69,19 @@ struct Analyser {
             levels(fast, devFast); levels(mid, devMid); levels(slow, devSlow);
             double top = -200; int cnt = 0;
             for (int i = 0; i < N; ++i) top = std::max(top, powToDb(slow[i]) - target[i]);
-            for (int i = 0; i < N; ++i) if (powToDb(slow[i]) - target[i] > top - 24) ++cnt;
+            for (int i = 0; i < N; ++i) if (powToDb(slow[i]) - target[i] > top - 36) ++cnt;
             confidence = clamp01((cnt - 6) / 8.0);
             const double hd = region(devMid, 3000, 13000) - region(devMid, 250, 2000);
-            harshness = clamp01((hd - 2) / 8.0);
+            harshness = clamp01((hd - 5) / 9.0);
         }
         for (double& a : acc) a = 0;
     }
 };
 
 struct Clean {
-    static constexpr int D = 6, T = 4;
+    static constexpr int D = 6, T = 5;
     static constexpr double dynF[D] { 215, 300, 420, 2700, 3500, 4600 };
-    static constexpr double tonF[T] { 110, 330, 1300, 7500 };
+    static constexpr double tonF[T] { 110, 330, 1300, 3600, 7500 };
     GlideSvf dyn[D], ton[T];
     double gD[D], gT[T], cutD[D] {}, gainT[T] {}, appD[D] {}, appT[T] {};
 
@@ -119,13 +119,14 @@ struct Clean {
                 const bool mud = i < 3;
                 const double ex = std::min(an.at(an.devFast, dynF[i]) - base(an.devFast, mud),
                                            an.at(an.devMid, dynF[i]) - base(an.devMid, mud));
-                const double tgt = -std::min(mud ? 5.0 : 4.5, std::max(0.0, ex - 1.5) * 0.55);
+                const double tgt = -std::min(5.5, std::max(0.0, ex - 0.8) * 0.75);
                 const double tau = tgt < cutD[i] ? (mud ? 0.06 : 0.03) : 0.25;
                 cutD[i] += (1 - std::exp(-dt / tau)) * (tgt - cutD[i]);
             }
-            static const double lo[T] { 50, 200, 700, 5500 }, hi[T] { 160, 520, 2200, 14000 };
+            static const double lo[T] { 50, 200, 700, 2400, 5500 }, hi[T] { 160, 520, 2200, 5200, 14000 },
+                                most[T] { 5, 6, 6, 6, 9 }, share[T] { 0.6, 0.75, 0.75, 0.5, 0.75 };
             for (int i = 0; i < T; ++i) {
-                const double tgt = std::min(3.0, std::max(-3.0, -0.35 * an.region(an.devSlow, lo[i], hi[i]))) * an.confidence;
+                const double tgt = std::min(most[i], std::max(-6.0, -share[i] * an.region(an.devSlow, lo[i], hi[i]))) * an.confidence;
                 gainT[i] += (1 - std::exp(-dt / 1.5)) * (tgt - gainT[i]);
             }
         }
