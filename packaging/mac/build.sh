@@ -14,10 +14,8 @@ for p in "$B/root/Components/Silver Lining.component" "$B/root/VST3/Silver Linin
   codesign --force --timestamp=none --sign "${SIGN_APP:--}" "$p"; codesign --verify --strict "$p"
 done
 # never "relocatable": otherwise macOS may update a copy it finds elsewhere, such as in a build folder
-pkgbuild --analyze --root "$B/root" "$B/parts.plist" >/dev/null
-i=0; while /usr/libexec/PlistBuddy -c "Set :$i:BundleIsRelocatable false" "$B/parts.plist" 2>/dev/null; do
-  /usr/libexec/PlistBuddy -c "Set :$i:BundleIsVersionChecked false" "$B/parts.plist"; i=$((i + 1)); done
-[ "$i" = 2 ] || { echo "expected 2 plugins, found $i"; exit 1; }
+part() { echo "<dict><key>RootRelativeBundlePath</key><string>$1</string><key>BundleIsRelocatable</key><false/><key>BundleIsVersionChecked</key><false/><key>BundleHasStrictIdentifier</key><true/><key>BundleOverwriteAction</key><string>upgrade</string></dict>"; }
+echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><array>$(part "Components/Silver Lining.component")$(part "VST3/Silver Lining.vst3")</array></plist>" > "$B/parts.plist"
 cp packaging/mac/welcome.html "$B/res/"
 chmod +x packaging/mac/scripts/postinstall
 pkgbuild --root "$B/root" --component-plist "$B/parts.plist" --scripts packaging/mac/scripts --identifier com.davis.silverlining.pkg \
