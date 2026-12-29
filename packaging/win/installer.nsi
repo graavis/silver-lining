@@ -17,6 +17,11 @@ VIAddVersionKey "FileDescription" "Silver Lining installer"
 VIAddVersionKey "FileVersion" "${VER}"
 VIAddVersionKey "ProductVersion" "${VER}"
 VIAddVersionKey "LegalCopyright" "2026 Dāvis (graavis), AGPL-3.0-only"
+!ifdef NSIS_WIN32_MAKENSIS
+  !define SEP "\"
+!else
+  !define SEP "/"     ; built on Linux or a Mac
+!endif
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Silver Lining"
 Var Target
 Var Failed
@@ -86,7 +91,7 @@ Section
   ${EndIf}
   ClearErrors
   SetOutPath "$Target"
-  File /r "${BUNDLE}/Contents"
+  File /r "${BUNDLE}${SEP}Contents"
   SetOutPath "$PROGRAMFILES64\Silver Lining"
   File "silver-lining.ico"
   WriteUninstaller "$PROGRAMFILES64\Silver Lining\Uninstall.exe"

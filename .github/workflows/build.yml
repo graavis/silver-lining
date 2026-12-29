@@ -12,9 +12,6 @@ on:
       release: { description: "Also prepare a draft release", type: boolean, default: false }
 permissions:
   contents: read
-concurrency:                               # a newer push replaces a build that is still running, but never a release
-  group: build-${{ github.ref }}-${{ inputs.release == true }}
-  cancel-in-progress: ${{ inputs.release != true }}
 env:
   PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v2.0.0-beta3
 
