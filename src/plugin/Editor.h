@@ -2,6 +2,7 @@
 #pragma once
 #include "Processor.h"
 #include "Stage.h"
+#include "Updates.h"
 #include "SilverLiningAssets.h"
 #if JUCE_MAC
  #include <objc/message.h>
@@ -45,7 +46,7 @@ struct Type {
         a.draw(g, juce::AffineTransform::translation(x - anchor * box.getWidth() - (anchor > 0 ? box.getX() : 0), y));
         return box.getWidth();
     }
-    float width(const juce::String& s, float px) const { juce::GlyphArrangement a; a.addLineOfText(font(px), s, 0, 0); return a.getBoundingBox(0, -1, false).getWidth(); }
+    float width(const juce::String& s, float px, float spacingEm = 0) const { juce::GlyphArrangement a; a.addLineOfText(font(px, spacingEm), s, 0, 0); return a.getBoundingBox(0, -1, false).getWidth(); }
 };
 
 inline juce::Colour toColour(look::Rgb c, float alpha = 1) { return juce::Colour((juce::uint8) c.r, (juce::uint8) c.g, (juce::uint8) c.b).withAlpha(alpha); }
@@ -70,7 +71,7 @@ class Editor : public juce::AudioProcessorEditor {
             g.setImageResamplingQuality(juce::Graphics::lowResamplingQuality);   // pixels already match the screen
             g.drawImageTransformed(img, juce::AffineTransform::scale(look::W / (float) img.getWidth(), look::H / (float) img.getHeight()));
         }
-        void refresh(bool all) { dirty = true; dirtyAll = dirtyAll || all; if (all) repaint(); else repaint(look::stageArea.getSmallestIntegerContainer()); }
+        void refresh(bool all) { dirty = true; dirtyAll = dirtyAll || all; if (all) repaint(); else { repaint(look::stageArea.getSmallestIntegerContainer()); if (scene.blob > 0) repaint(look::blobArea.getSmallestIntegerContainer()); } }
     };
 
     // ---- a shape that is a knob
@@ -165,6 +166,46 @@ class Editor : public juce::AudioProcessorEditor {
         void focusGained(FocusChangeType t) override { ed.tabbing = t == focusChangedByTabKey; juce::Button::focusGained(t); }
     };
 
+    // ---- "new version" notice, lower left. Two lines of text and a button to hide it.
+    struct Notice : juce::Component {
+        static constexpr float tight = -0.03f; float px = 14;
+        struct Link : juce::Button {
+            Editor& ed; const float& px; Link(Editor& e, const float& size) : juce::Button("Download"), ed(e), px(size) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+            void paintButton(juce::Graphics& g, bool over, bool down) override {
+                g.setColour(look::text.withAlpha(down ? 0.6f : over ? 0.8f : 1.0f));
+                const float base = 12 + 0.35f * px, w = ed.type.draw(g, "Download", px, 0, base, 0, tight); g.fillRect(0.0f, base + 4, w, 2.0f);
+                if (hasKeyboardFocus(true) && ed.tabbing) { g.setColour(look::text.withAlpha(0.55f)); g.drawRoundedRectangle(getLocalBounds().toFloat().reduced(0.5f), 4, 1); }
+            }
+            void focusGained(FocusChangeType t) override { ed.tabbing = t == focusChangedByTabKey; juce::Button::focusGained(t); }
+        };
+        struct Close : juce::Button {
+            Editor& ed; explicit Close(Editor& e) : juce::Button("Hide"), ed(e) { setMouseCursor(juce::MouseCursor::PointingHandCursor); }
+            void paintButton(juce::Graphics& g, bool over, bool down) override {
+                const auto c = getLocalBounds().toFloat().getCentre(); const float r = 12, a = 0.5f * 9 - 1.1f;
+                g.setColour(juce::Colour(0xffff6f6f).darker(down ? 0.12f : over ? 0.05f : 0.0f)); g.fillEllipse(c.x - r, c.y - r, 2 * r, 2 * r);
+                juce::Path p; p.startNewSubPath(c.x - a, c.y - a); p.lineTo(c.x + a, c.y + a); p.startNewSubPath(c.x + a, c.y - a); p.lineTo(c.x - a, c.y + a);
+                g.setColour(look::text); g.strokePath(p, juce::PathStrokeType(2.2f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+                if (hasKeyboardFocus(true) && ed.tabbing) { g.setColour(look::text.withAlpha(0.55f)); g.drawEllipse(getLocalBounds().toFloat().reduced(0.75f), 1.5f); }
+            }
+            void focusGained(FocusChangeType t) override { ed.tabbing = t == focusChangedByTabKey; juce::Button::focusGained(t); }
+        };
+        Editor& ed; Link link; Close close; juce::String version;
+        explicit Notice(Editor& e) : ed(e), link(e, px), close(e) {
+            setInterceptsMouseClicks(false, true); addAndMakeVisible(link); addAndMakeVisible(close);
+            link.onClick = [this] { ed.updates->openPage(); }; close.onClick = [this] { ed.updates->dismiss(); };
+        }
+        void show(const juce::String& v) {
+            version = v; setVisible(v.isNotEmpty()); if (v.isEmpty()) return;
+            // the blob may grow to about x 258; past that the text shrinks
+            constexpr float room = 95, most = 22; px = 14; const float full = ed.type.width(v + " is out", px, tight); if (full > room + most) px *= (room + most) / full;
+            ed.stage.scene.blobWider = juce::jlimit(0.0f, most, full - room);
+            const int a = (int) std::ceil(ed.type.width(v + " is out", px, tight)), b = (int) std::ceil(ed.type.width("Download", px, tight)), w = juce::jmax(a, b);
+            setBounds(55, 438, w + 8 + 32, 48); link.setBounds(0, 24, b, 24); close.setBounds(w + 8, 8, 32, 32);
+            setTitle("Version " + v + " is out"); link.setTitle("Download version " + v); close.setTitle("Hide the notice about version " + v); repaint();
+        }
+        void paint(juce::Graphics& g) override { g.setColour(look::text); ed.type.draw(g, version + " is out", px, 0, 12 + 0.35f * px, 0, tight); }
+    };
+
     struct Title : juce::Component {
         Editor& ed; explicit Title(Editor& e) : ed(e) { setInterceptsMouseClicks(false, false); setTitle("Silver Lining");
             getProperties().set("fontLicence", juce::String::fromUTF8(SilverLiningAssets::OFL_txt, SilverLiningAssets::OFL_txtSize)); }   // the licence travels with the font
@@ -185,6 +226,7 @@ public:
         for (auto& b : pill) root.addAndMakeVisible(b);
         root.addAndMakeVisible(bypass); bypass.setBounds(739, 34, 48, 48);
         bypassLink = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment>(p.state, "bypass", bypass);
+        root.addChildComponent(notice); updates->windowOpened(); showNotice();
         const int f = flavor(); for (int i = 0; i < 4; ++i) { stage.scene.weight[i] = i == f ? 1.0f : 0.0f; pill[i].open = i == f ? 1.0f : 0.0f; pill[i].setToggleState(i == f, juce::dontSendNotification); }
         shownFlavor = f; stage.scene.bypass = bypass.getToggleState() ? 1.0f : 0.0f; layoutPills();
         reduced = systemReducesMotion();
@@ -210,6 +252,7 @@ public:
         if (lastFrame > 0 && since < (lively ? 1 / 62.0 : 1 / 31.5)) return;    // about 60 while something is changing, 30 otherwise
         const float dt = lastFrame > 0 ? (float) juce::jmin(0.1, since) : 0.0f; lastFrame = now;
         if (now - lastCheck > 2) { reduced = systemReducesMotion(); lastCheck = now; }
+        if (updates->change != seenChange) showNotice();
         auto& s = stage.scene; bool changed = false;
         auto approach = [&](float& v, float goal, float time) { if (v == goal) return; v = reduced ? goal : v + (goal - v) * (1 - std::exp(-dt / time)); if (std::abs(goal - v) < 0.0008f) v = goal; changed = true; };
 
@@ -222,6 +265,8 @@ public:
             layoutPills(); bypass.repaint(); changed = true;
         }
         const float was = s.bypass; approach(s.bypass, bypass.getToggleState() ? 1.0f : 0.0f, 0.09f); if (was != s.bypass) bypass.repaint();
+        const float want = notice.isVisible() ? 1.0f : 0.0f;
+        if (blobAt != want) { blobAt = reduced ? want : juce::jlimit(0.0f, 1.0f, blobAt + (want > blobAt ? dt : -dt) / 0.3f); s.blob = blobAt * blobAt * (3 - 2 * blobAt); stage.refresh(true); changed = true; }
         busy = changed ? 6 : juce::jmax(0, busy - 1);
 
         // real output level: quick up, calm down, and to rest when the host stops sending audio
@@ -236,6 +281,7 @@ public:
     look::Scene& scene() { return stage.scene; }
 
 private:
+    void showNotice() { seenChange = updates->change; notice.show(updates->notice()); }
     static float bezier(float x) { // cubic-bezier(.3, 1.3, .5, 1)
         float t = x; for (int i = 0; i < 8; ++i) { const float u = 1 - t, v = 3 * u * u * t * 0.3f + 3 * u * t * t * 0.5f + t * t * t - x, d = 3 * u * u * 0.3f + 6 * u * t * 0.2f + 3 * t * t * 0.5f; if (std::abs(d) < 1e-5f) break; t = juce::jlimit(0.0f, 1.0f, t - v / d); }
         const float u = 1 - t; return 3 * u * u * t * 1.3f + 3 * u * t * t + t * t * t;
@@ -247,6 +293,7 @@ private:
     Corner corner; Processor& proc; Type type; juce::Component root; StageView stage; Title title { *this };
     Knob knob[3] { { *this, 0 }, { *this, 1 }, { *this, 2 } };
     Pill pill[4] { { *this, 0 }, { *this, 1 }, { *this, 2 }, { *this, 3 } }; Bypass bypass { *this };
+    juce::SharedResourcePointer<updates::Checker> updates; Notice notice { *this }; int seenChange = 0; float blobAt = 0;   // one checker for all windows in this host
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> link[3];
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> bypassLink;
     bool reduced = false, tabbing = false; int shownFlavor = 0, busy = 0; unsigned lastBlocks = 0;

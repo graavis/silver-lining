@@ -11,6 +11,7 @@ constexpr Disc disc[3] { { 326, 246, 100, 44 }, { 500, 294, 62, 27 }, { 607, 252
 inline float radius(int i, float v) { return disc[i].r + disc[i].grow * v; }
 inline const juce::Rectangle<float> stageArea { 120, 40, 606, 412 };      // everything that moves lies in here
 
+inline const juce::Rectangle<float> blobArea { 8, 404, 254, 116 };        // the update notice's blob, only while it shows
 inline const juce::Colour text { 0xff3b3a4a }, off { 0xffd5d4dc };
 inline const juce::Colour colours[3][4] {
     { juce::Colour(0xffffe08a), juce::Colour(0xffffb8d2), juce::Colour(0xffb2ebcf), juce::Colour(0xffffcaa1) },
@@ -24,6 +25,7 @@ struct Scene {
     float weight[4] { 1, 0, 0, 0 };    // flavor crossfade
     float level = 0, time = 0, bypass = 0;
     int grain = 0;
+    float blob = 0, blobWider = 0;     // update notice: size 0..1, extra width for long version numbers
     Rgb colour(int shape, bool greyed = true) const {
         Rgb c { 0, 0, 0 };
         for (int f = 0; f < 4; ++f) { const auto q = colours[shape][f]; c.r += weight[f] * q.getRed(); c.g += weight[f] * q.getGreen(); c.b += weight[f] * q.getBlue(); }
@@ -40,23 +42,24 @@ public:
     // Redraws the moving part, or the whole picture when the grain has moved. Returns the finished image.
     const juce::Image& draw(const Scene& s, float pixelScale, bool everything) {
         const int w = juce::roundToInt(W * pixelScale), h = juce::roundToInt(H * pixelScale);
-        if (image.isNull() || w != image.getWidth() || h != image.getHeight()) {
-            scale = pixelScale;
+        const bool blob = s.blob > 0;
+        if (image.isNull() || blob != withBlob || w != image.getWidth() || h != image.getHeight()) {
+            scale = pixelScale; withBlob = blob;
             image = juce::Image(juce::Image::ARGB, w, h, false);
-            area = (stageArea * scale).getSmallestIntegerContainer().getIntersection({ w, h });
+            area = ((blob ? stageArea.getUnion(blobArea) : stageArea) * scale).getSmallestIntegerContainer().getIntersection({ w, h });
             work.assign((size_t) (area.getWidth() * area.getHeight() * 4), 255);
             makeGrain();
             everything = true;
         }
         std::fill(work.begin(), work.end(), (uint8_t) 255);
-        shapes(s);
+        shapes(s); notice(s);
         composite(s.grain, everything);
         return image;
     }
 
 private:
     using Px = juce::PixelARGB;
-    juce::Image image; juce::Rectangle<int> area; float scale = 1;
+    juce::Image image; juce::Rectangle<int> area; float scale = 1; bool withBlob = false;
     std::vector<uint8_t> work;                // moving part before grain, 4 bytes per pixel
     static constexpr int G = 512;
     std::vector<uint8_t> grainMul, grainAdd;  // G x G x 4
@@ -145,6 +148,22 @@ private:
                 if (size > 0.05f) dots.addEllipse(((q.x + far * std::cos(a) - size) * scale) - (float) area.getX(), ((q.y + far * std::sin(a) - size) * scale) - (float) area.getY(), 2 * size * scale, 2 * size * scale);
             }
             stamp(dots, c, 1, false);
+        }
+    }
+
+    void notice(const Scene& s) {
+        if (s.blob <= 0) return;
+        const float t = s.time, z = s.blob, cx = 123 + 0.5f * s.blobWider, half = 97 + 0.5f * s.blobWider;
+        auto soft = [](float v) { return std::copysign(std::pow(std::abs(v), 0.79f), v); };
+        for (const auto& [e, alpha] : { std::pair { 8.0f, 0.20f }, std::pair { 0.0f, 0.50f } }) {
+            juce::Path p;
+            for (int i = 0; i < 200; ++i) {
+                const float a = juce::MathConstants<float>::twoPi * (float) i / 200, c = std::cos(a), n = std::sin(a);
+                const float w = 5.5f * (0.5f * std::sin(2 * a + 0.7f * t + 4) + 0.35f * std::sin(3 * a - 0.9f * t + 8)) + 1.2f * s.level + e;
+                const juce::Point<float> q { (cx + (half * soft(c) + w * c) * z) * scale - (float) area.getX(), (462 + (40 * soft(n) + w * n) * z) * scale - (float) area.getY() };
+                if (i == 0) p.startNewSubPath(q); else p.lineTo(q);
+            }
+            p.closeSubPath(); stamp(p, s.colour(2), alpha * juce::jmin(1.0f, 1.5f * z), true);
         }
     }
 

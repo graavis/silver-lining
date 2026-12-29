@@ -6,7 +6,7 @@ endif()
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
-project(SilverLining VERSION 0.4.0 LANGUAGES C CXX)
+project(SilverLining VERSION 0.4.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
@@ -24,7 +24,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   if(APPLE)
     list(APPEND SL_FORMATS AU)
   endif()
+  # Where new versions are published, as "owner/name" on GitHub. Empty: the update check is off and nothing touches the network.
+  set(SILVERLINING_UPDATE_REPO "")
+  add_compile_definitions(SILVERLINING_VERSION="${PROJECT_VERSION}" SILVERLINING_UPDATE_REPO="${SILVERLINING_UPDATE_REPO}")
   juce_add_plugin(SilverLining
+    NEEDS_CURL TRUE   # Linux only: https for the update check
     PRODUCT_NAME "Silver Lining"
     COMPANY_NAME "Dāvis"
     BUNDLE_ID "com.davis.silverlining"
@@ -38,7 +42,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
     SOURCES assets/font/Unbounded.ttf assets/font/OFL.txt)
   set_target_properties(silverlining_assets PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_sources(SilverLining PRIVATE src/plugin/Plugin.cpp)
-  target_compile_definitions(SilverLining PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0 JUCE_VST3_CAN_REPLACE_VST2=0)
+  target_compile_definitions(SilverLining PUBLIC JUCE_WEB_BROWSER=0 JUCE_USE_CURL=$<PLATFORM_ID:Linux> JUCE_LOAD_CURL_SO_LAZILY=1 JUCE_VST3_CAN_REPLACE_VST2=0)
   target_link_libraries(SilverLining
     PRIVATE silverlining_dsp silverlining_assets juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
@@ -55,6 +59,13 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   target_compile_definitions(uitest PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1 JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
   target_link_libraries(uitest PRIVATE silverlining_dsp silverlining_assets juce::juce_audio_utils juce::juce_recommended_config_flags)
   set_target_properties(uitest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+
+  # The update check against a fake server on this computer.
+  juce_add_console_app(updatetest)
+  target_sources(updatetest PRIVATE tools/updatetest.cpp)
+  target_compile_definitions(updatetest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_link_libraries(updatetest PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
+  set_target_properties(updatetest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
 else()
   message(STATUS "JUCE folder not found: building only the engine and its tests")
 endif()

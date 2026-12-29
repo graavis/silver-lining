@@ -36,6 +36,17 @@ int main(int argc, char** argv) {
     // size is kept with the session
     e->setSize(1263, 780); run(0.2); if (argc > 1) shot("large", 1.0f); juce::MemoryBlock m; p.getStateInformation(m); e.reset(); Processor q; q.setStateInformation(m.getData(), (int) m.getSize()); e.reset(dynamic_cast<Editor*>(q.createEditor())); check(e->getWidth() == 1263 && e->getHeight() == 780, "window size comes back with the session"); e->setSize(632, 390); now += 1; if (argc > 1) shot("small", 1.0f); e.reset();
     for (int i = 0; i < 60; ++i) { std::unique_ptr<Editor> x(dynamic_cast<Editor*>(p.createEditor())); x->frame(1); x->frame(1.1); x->createComponentSnapshot(x->getLocalBounds()); } check(true, "opened and closed 60 times");
+    // update notice
+    check(findChild<juce::Button>(*std::unique_ptr<Editor>(dynamic_cast<Editor*>(p.createEditor())), "Download version 0.5.0") == nullptr, "no notice normally");
+   #if ! JUCE_WINDOWS
+    for (auto* v : { "0.5.0", "10.12.3" }) {
+        setenv("SILVERLINING_FAKE_UPDATE", v, 1); e.reset(dynamic_cast<Editor*>(p.createEditor())); auto* get = findChild<juce::Button>(*e, juce::String("Download version ") + v); auto* hide = findChild<juce::Button>(*e, juce::String("Hide the notice about version ") + v);
+        const bool there = get != nullptr && hide != nullptr; const int right = there ? hide->getParentComponent()->getRight() : 999; printf("  notice %s ends at x %d\n", v, right); check(there && right < 250, "notice is there and clear of the presets");
+        run(0.5); for (int f = 0; f < 4; ++f) { p.chooseFlavor(f); run(0.6); level(0.2f); if (f == 2 || v[0] == '0') shot(juce::String("notice-") + v + "-" + juce::String(names[f])); }
+        p.set("bypass", 1); run(0.6); if (v[0] == '0') shot("notice-bypassed"); p.set("bypass", 0); run(0.6); if (there) { auto* box = hide->getParentComponent(); hide->onClick(); e->frame(now += 1); check(! box->isVisible() && e->scene().blob > 0, "x hides the text at once"); run(0.5); check(e->scene().blob == 0, "and the blob shrinks away"); } e.reset();
+    }
+    unsetenv("SILVERLINING_FAKE_UPDATE");
+   #endif
     // drawing cost
     e.reset(dynamic_cast<Editor*>(p.createEditor())); juce::Image pic(juce::Image::ARGB, 1684, 1040, true); const auto t0 = juce::Time::getMillisecondCounterHiRes();
     for (int i = 0; i < 90; ++i) { p.level = 0.2f; ++p.blocks; e->frame(now += 1 / 30.0); juce::Graphics g(pic); g.addTransform(juce::AffineTransform::scale(2)); e->paintEntireComponent(g, true); }

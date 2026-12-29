@@ -65,6 +65,11 @@ int main(int argc, char** argv) {
             const auto in = music(sr, 4); juce::MessageManager::getInstance()->runDispatchLoopUntil(60); run(*p, in.getNumSamples() > 0 ? music(sr, 0.1) : in, 512); p->prepareToPlay(sr, 512); auto o = run(*p, in, 512); for (int c = 0; c < 2; ++c) out.write(o.getReadPointer(c), sizeof(float) * (size_t) o.getNumSamples()); }
         return 0;
     }
+    if (argc == 5 && juce::String(argv[3]) == "--sizes") {    // the real window at 75, 100 and 200 %
+        auto p = make(48000); Win w; auto* e = p->createEditorIfNeeded(); w.setContentOwned(e, true); w.setTopLeftPosition(20, 40); w.setVisible(true); bool ok = true;
+        for (int width : { 632, 842, 1684 }) { e->setSize(width, juce::roundToInt(width * 520.0 / 842)); juce::MessageManager::getInstance()->runDispatchLoopUntil(500); ok = captureWindow(w.getWindowHandle(), juce::File(juce::String::fromUTF8(argv[4])).getChildFile("size-" + juce::String(width) + ".png").getFullPathName().toRawUTF8()) && ok; }
+        check(ok, "pictures at three sizes"); w.clearContentComponent(); return fails;
+    }
     if (argc == 5 && juce::String(argv[3]) == "--window") return window(*make(48000), juce::File(juce::String::fromUTF8(argv[4])));
     // --save FILE / --load FILE: carry a session from one plugin version to the next
     if (argc == 5) {

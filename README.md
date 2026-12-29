@@ -19,6 +19,10 @@ CMake 3.22 or newer, then:
 
 JUCE is used under the AGPLv3 for private testing. The project's own license is still to be decided, before publishing.
 
+## Update notice
+
+`src/plugin/Updates.h` asks GitHub for the newest release at most once a day and shows a notice in the lower left corner. It is off until `SILVERLINING_UPDATE_REPO` in `CMakeLists.txt` names a public repository; until then the plugin never touches the network. Release tags must look like `v0.5.0`. To see the notice while developing, start the host with `SILVERLINING_FAKE_UPDATE=0.5.0`. `updatetest` checks it against a fake server on this computer.
+
 ## Tuning tools
 
 - `tools/song.sh` renders a clip through every flavor at several knob settings (needs `build-test/song/in.f32`, 44.1 kHz stereo float)
