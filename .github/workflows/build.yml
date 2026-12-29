@@ -1,17 +1,23 @@
-name: Try the Mac installer
+name: Pictures of the Windows installers
 on: { push: { branches: [try-mac-installer] } }
-permissions: { contents: read }
+permissions: { contents: read, actions: read }
 jobs:
-  mac:
-    runs-on: macos-15
-    timeout-minutes: 10
+  shots:
+    runs-on: windows-2025
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: |
-          echo 'int x(void){return 1;}' > /tmp/x.c
-          mk() { D="build/SilverLining_artefacts/Release/$1"; mkdir -p "$D/Contents/MacOS"; clang -arch arm64 -arch x86_64 -bundle -o "$D/Contents/MacOS/Silver Lining" /tmp/x.c
-            for k in "CFBundleIdentifier com.davis.silverlining" "CFBundleExecutable 'Silver Lining'" "CFBundlePackageType BNDL" "CFBundleShortVersionString $2" "CFBundleVersion $2"; do /usr/libexec/PlistBuddy -c "Add :${k%% *} string ${k#* }" "$D/Contents/Info.plist" >/dev/null; done; }
-          one() { rm -rf build dist; mk "AU/Silver Lining.component" $1; mk "VST3/Silver Lining.vst3" $1; packaging/mac/build.sh; installer -pkg dist/*.pkg -target CurrentUserHomeDirectory
-            for f in "Components/Silver Lining.component" "VST3/Silver Lining.vst3"; do p="$HOME/Library/Audio/Plug-Ins/$f"; ls -ld "$p"; codesign --verify --strict "$p"; /usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$p/Contents/Info.plist" | grep -x $1; done; }
-          one 0.4.1; echo ==== update; one 0.4.2; echo ==== back; one 0.4.0; ls -l dist
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: plugin-windows, path: got, run-id: 52612514971, github-token: "${{ github.token }}" }
+      - shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          Invoke-WebRequest https://github.com/graavis/lente/raw/main/downloads/Lente-2.2.0-Windows.zip -OutFile got/l.zip
+          Invoke-WebRequest https://github.com/graavis/cilpa/raw/main/downloads/Cilpa-alpha-0.4.0-win.zip -OutFile got/c.zip
+          gh release download -R graavis/bedre --dir got
+          Get-ChildItem got/*.zip | ForEach-Object { Expand-Archive $_ "got/$($_.BaseName)" -Force }
+          Get-ChildItem got -Recurse -Filter *.exe | ForEach-Object FullName
+          exit 0
+      - shell: pwsh
+        run: tools-tmp/shots.ps1
