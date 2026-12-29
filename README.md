@@ -80,6 +80,6 @@ The plugins end up in `build/SilverLining_artefacts/Release`. On a Mac, `tools/i
 
 Silver Lining is free software under the [GNU Affero General Public License, version 3](LICENSE). You can use, study, share and change it. If you share a changed version, share its source code under the same license.
 
-It is built with [JUCE](https://juce.com), also under the AGPLv3. The typeface is [Unbounded](https://github.com/w3f/unbounded), under the [SIL Open Font License](assets/font/OFL.txt). These and all other parts are listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
+It is built with [JUCE](https://juce.com), also under the AGPLv3. The typeface is [Unbounded](https://github.com/googlefonts/unbounded), under the [SIL Open Font License](assets/font/OFL.txt). These and all other parts are listed in [THIRD-PARTY-LICENSES.txt](THIRD-PARTY-LICENSES.txt).
 
 VST is a registered trademark of Steinberg Media Technologies GmbH.
