@@ -45,7 +45,7 @@ int main(int argc, char** argv) {
         setenv("SILVERLINING_FAKE_UPDATE", v, 1); e.reset(dynamic_cast<Editor*>(p.createEditor())); auto* get = findChild<juce::Button>(*e, juce::String("Download version ") + v); auto* hide = findChild<juce::Button>(*e, juce::String("Hide the notice about version ") + v);
         const bool there = get != nullptr && hide != nullptr; const int right = there ? hide->getParentComponent()->getRight() : 999; printf("  notice %s ends at x %d\n", v, right); check(there && right < 250, "notice is there and clear of the presets");
         run(0.5); for (int f = 0; f < 4; ++f) { p.chooseFlavor(f); run(0.6); level(0.2f); if (f == 2 || v[0] == '0') shot(juce::String("notice-") + v + "-" + juce::String(names[f])); }
-        p.set("bypass", 1); run(0.6); if (v[0] == '0') shot("notice-bypassed"); p.set("bypass", 0); run(0.6); if (there) { auto* box = hide->getParentComponent(); hide->onClick(); e->frame(now += 1); check(! box->isVisible() && e->scene().blob > 0, "x hides the text at once"); run(0.5); check(e->scene().blob == 0, "and the blob shrinks away"); } e.reset();
+        p.set("bypass", 1); run(0.6); if (v[0] == '0') shot("notice-bypassed"); p.set("bypass", 0); run(0.6); if (there) { auto* box = hide->getParentComponent(); hide->onClick(); e->frame(now += 1); check(! box->isVisible() && (e->scene().blob > 0 || systemReducesMotion()), "x hides the text at once"); run(0.5); check(e->scene().blob == 0, "and the blob shrinks away"); } e.reset();
     }
     unsetenv("SILVERLINING_FAKE_UPDATE");
    #endif
