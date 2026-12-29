@@ -18,17 +18,19 @@ struct FlavorVoice {
     double airFrom, airBend;             // knob curve of Air: a * (airFrom + airBend * a)
     double leaveAlone;                   // Clean's tonal balance ignores deviations up to this many dB
     double cuts;                         // depth of Clean's mud and harshness cuts
+    double smash, keep, trim, snap, sub; // hidden helpers on Heat: parallel smash, lost attack given back,
+                                         // exaggerated attack reined in, extra attack dB, fake sub
 };
 inline const FlavorVoice& voice(int f) {
     static const FlavorVoice v[NumFlavors] {
         // Warm: thick lows and low mids, rounded top
-        { 15,  0, 0.85, -1.0, 11000,   3.8,  5.0, 340,  4.0, 1900, -1.6,  { 1.10, 1.30, 1.25 }, 0.0,  0.42, 0.75, 4000, 1.8, 1.3,  0.70, 0.30, 2.5, 0.4 },
+        { 15,  0, 0.85, -1.0, 11000,   3.8,  5.0, 340,  4.2, 2000, -1.0,  { 1.10, 1.30, 1.25 }, 0.0,  0.42, 0.75, 4000, 1.8, 1.3,  0.70, 0.30, 2.5, 0.4,  0.45, 0.9, 1.3, 0.0, 0.75 },
         // Punch: tight lows, forward mids, attacks jump out
-        { 13,  0, 0.75,  0.0,  9000,   1.0, -3.0, 280,  4.0, 2300,  1.0,  { 1.00, 1.00, 0.85 }, 1.0,  0.85, 0.45, 4000, 6.0, 1.6,  0.70, 0.30, 0.0, 1.0 },
+        { 13,  0, 0.75,  0.0,  9000,   1.0, -3.0, 280,  4.0, 2300,  1.0,  { 1.00, 1.00, 0.85 }, 1.0,  0.85, 0.45, 4000, 6.0, 1.6,  0.70, 0.30, 0.0, 1.0,  0.25, 1.0, 0.0, 1.0, 0.42 },
         // Shine: bright, wide, open
-        {  9,  0, 0.70,  3.0, 14000,  -1.0, -2.5, 380,  0.5, 3200,  1.3,  { 0.75, 0.80, 0.90 }, 0.2,  0.76, 0.60, 5000, 2.6, 2.6,  1.10, -0.50, 0.0, 1.0 },
+        {  9,  0, 0.70,  3.0, 14000,  -1.0, -2.5, 380,  0.5, 3200,  1.3,  { 0.75, 0.80, 0.90 }, 0.2,  0.76, 0.60, 5000, 2.6, 2.6,  1.10, -0.50, 0.0, 1.0,  0.15, 0.9, 0.5, 0.0, 0.22 },
         // Dirt: dense and thick, crunch only at the very top of Heat
-        {  9, 20, 0.50, -1.5,  6000,   1.0,  5.0, 480,  3.0,  950, -0.5,  { 1.00, 1.15, 1.10 }, 0.3,  0.85, 0.70, 4200, 6.5, 1.8,  0.70, 0.30, 0.0, 1.0 },
+        {  9, 20, 0.50, -1.5,  6000,   1.0,  5.0, 480,  3.3,  950, -0.1,  { 1.00, 1.15, 1.10 }, 0.3,  0.85, 0.70, 4200, 6.5, 1.8,  0.70, 0.30, 0.0, 1.0,  0.50, 0.9, 1.3, 0.0, 0.70 },
     };
     return v[f];
 }

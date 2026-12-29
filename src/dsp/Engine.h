@@ -4,6 +4,7 @@
 #include "Colour.h"
 #include "Dynamics.h"
 #include "Output.h"
+#include "Tricks.h"
 
 namespace sl {
 
@@ -37,9 +38,9 @@ private:
     Downsampler2 dn1[2], dn2[2];
     float hold[2] {};
     int osLatency = 0;
-    Delay osDelay, refDelay, bypassDelay;
+    Delay osDelay, refDelay, subDelay, bypassDelay;
 
-    Analyser an; Clean cl; MultiComp comp; Diffuser diffuse; Colour col; LoudnessMatch match; Limiter lim;
+    Analyser an; Clean cl; MultiComp comp; Diffuser diffuse; Smash smash; PunchKeeper keeper; FakeSub fakeSub; Colour col; LoudnessMatch match; Limiter lim;
     GlideSvf toneLow, toneLowMid, toneMid, toneHigh, airShelf;
     Svf widthHp;
     double gLow = 0, gHigh = 0, gAir = 0;

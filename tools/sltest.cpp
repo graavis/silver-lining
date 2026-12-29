@@ -172,6 +172,18 @@ int main(int argc, char** argv) {
         const double el = std::chrono::duration<double>(std::chrono::steady_clock::now() - t0).count(); printf("  %.0f Hz: %.2f %% of real time, worst 128-sample block %.1f %%\n", sr, el / 60 * 100, worstB / (128 / sr) * 100); check(el / 60 < 0.15, "cpu"); }
     }
 
+    if (want(8)) {
+    printf("\n[8] Fake sub: 55 Hz bass note, level heard above 150 Hz, and what is added below 40 Hz\n");
+    const double sr = 48000; St in { Buf((size_t) sr * 8), Buf((size_t) sr * 8) };
+    for (size_t i = 0; i < in.n(); ++i) in.l[i] = in.r[i] = (float) (0.25 * std::sin(2 * kPi * 55 * i / sr));
+    for (int f = 0; f < 4; ++f) {
+        const St o = go(in, sr, PRE[f]); auto a = [&](double hz) { return tone(o.l, 240000, 96000, hz, sr); };
+        double lo = 0; for (double hz : { 10.0, 20.0, 27.5, 35.0 }) lo = std::max(lo, a(hz)); double side = 0; for (size_t i = 240000; i < o.n(); ++i) side = std::max(side, (double) std::abs(o.l[i] - o.r[i]));
+        printf("  %-6s 2nd %6.1f dB  3rd %6.1f dB  4th %6.1f dB  below 40 Hz %6.1f dB\n", FN[f], db(a(110) / a(55)), db(a(165) / a(55)), db(a(220) / a(55)), db(lo / a(55)));
+        check(db(lo / a(55)) < -60, "nothing added below 40 Hz");
+    }
+    }
+
     printf("\n%d checks, %d failed\n", checks, fails);
     return fails ? 1 : 0;
 }

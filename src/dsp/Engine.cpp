@@ -24,12 +24,12 @@ void Engine::prepare(double sampleRate) {
     hb1.design(95, 8.0); hb2.design(31, 8.0);
     for (int c = 0; c < 2; ++c) { up1[c].prepare(hb1); dn1[c].prepare(hb1); up2[c].prepare(hb2); dn2[c].prepare(hb2); }
     osLatency = (2 * hb1.c + hb2.c + 1) / 2;    // one extra 2x sample makes this a whole number
-    osDelay.prepare(osLatency); refDelay.prepare(osLatency);
+    osDelay.prepare(osLatency); refDelay.prepare(osLatency); subDelay.prepare(osLatency);
     an.prepare(sr); cl.prepare(sr); col.prepare(sr); match.prepare(sr); lim.prepare(sr);
     bypassDelay.prepare(latency());
     gLow = Svf::warp(110, sr); gHigh = Svf::warp(8000, sr); gAir = Svf::warp(10000, sr);
     widthHp.highpass(Svf::warp(5000, sr), 0.7071);
-    comp.prepare(sr); diffuse.prepare(sr);
+    comp.prepare(sr); smash.prepare(sr); keeper.prepare(sr); fakeSub.prepare(sr); diffuse.prepare(sr);
     auto k = [&](double t) { return 1 - std::exp(-1.0 / (t * sr)); };
     kFa = k(0.001); kFr = k(0.05); kSa = k(0.03); kSr = k(0.12); kP = k(0.0015);
     reset();
@@ -37,7 +37,7 @@ void Engine::prepare(double sampleRate) {
 
 void Engine::reset() {
     for (int c = 0; c < 2; ++c) { up1[c].reset(); up2[c].reset(); dn1[c].reset(); dn2[c].reset(); hold[c] = 0; }
-    osDelay.reset(); refDelay.reset(); bypassDelay.reset();
+    osDelay.reset(); refDelay.reset(); subDelay.reset(); smash.reset(); keeper.reset(); fakeSub.reset(); bypassDelay.reset();
     an.reset(); cl.reset(); col.reset(target.flavor); match.reset(); lim.reset();
     for (GlideSvf* f : { &toneLow, &toneLowMid, &toneMid, &toneHigh, &airShelf }) f->reset();
     widthHp.reset(); comp.reset(); diffuse.reset();
@@ -58,7 +58,7 @@ void Engine::control() {
     an.update(kChunk, sr);
 
     // blended flavor character
-    double low = 0, lowMid = 0, lowMidF = 0, mid = 0, midF = 0, high = 0, shelf = 0, punchW = 0, airW = 0, widthW = 0, sum = 0, cp[3] {}, from = 0, bend = 0, leave = 0, cuts = 0;
+    double low = 0, lowMid = 0, lowMidF = 0, mid = 0, midF = 0, high = 0, shelf = 0, punchW = 0, airW = 0, widthW = 0, sum = 0, cp[3] {}, from = 0, bend = 0, leave = 0, cuts = 0, sm = 0, keep = 0, trim = 0, snap = 0, sub = 0;
     bool moving = clean + heat + air != was;
     for (int f = 0; f < NumFlavors; ++f) {
         const double goal = f == target.flavor ? 1 : 0;
@@ -68,6 +68,7 @@ void Engine::control() {
         low += w * vo.low; lowMid += w * vo.lowMid; lowMidF += w * vo.lowMidF; mid += w * vo.mid; midF += w * vo.midF; high += w * vo.high;
         shelf += w * vo.airShelf; punchW += w * vo.punch; airW += w * vo.air; widthW += w * vo.width; sum += w;
         from += w * vo.airFrom; bend += w * vo.airBend; leave += w * vo.leaveAlone; cuts += w * vo.cuts;
+        sm += w * vo.smash; keep += w * vo.keep; trim += w * vo.trim; snap += w * vo.snap; sub += w * vo.sub;
         for (int i = 0; i < 3; ++i) cp[i] += w * vo.comp[i];
     }
     cl.update(an, std::pow(clean, 0.75), dt, kChunk, jump, leave, cuts);     // audible early on the knob
@@ -84,6 +85,12 @@ void Engine::control() {
     const double squeeze = 0.78 * std::pow(heat, 0.8) + 0.22 * character;
     for (double& c : cp) c = std::min(1.0, c * squeeze);
     comp.update(cp, kChunk, sr, an.active);
+
+    // hidden helpers, all off at Heat 0
+    const double h = std::pow(heat, 0.8);
+    smash.update(sm * h, kChunk, sr, an.active, jump);
+    keeper.update(keep * std::min(1.0, 2 * h), trim * std::min(1.0, 2 * h), snap * h, kChunk, sr);
+    fakeSub.update(sub * h, kChunk, jump);
 
     const double tone = 1.35 * character;
     toneLow.set([&](Svf& s) { s.lowShelf(gLow, 0.7071, low * tone); }, kChunk, jump);
@@ -112,7 +119,12 @@ inline void Engine::sample(float& l, float& r, bool stereo) {
     double x[2] { l, r };
     an.push(x[0], x[1]);
     cl.tick(x[0], x[1]);
+    const double in[2] { x[0], x[1] };
     comp.tick(x[0], x[1]);
+    smash.tick(in[0], in[1], x[0], x[1]);
+    keeper.tick(in[0], in[1], x[0], x[1]);
+    float bass = (float) fakeSub.tick(0.5 * (in[0] + in[1])), unused = 0;
+    subDelay.tick(bass, unused);
 
     // Punch flavor: lift attacks a little before saturation
     const double p = std::max(std::abs(x[0]), std::abs(x[1]));
@@ -132,7 +144,7 @@ inline void Engine::sample(float& l, float& r, bool stereo) {
         diff[c] = dn1[c].tick(shifted);
     }
     osDelay.tick(s[0], s[1]);
-    double y[2] { (double) s[0] + diff[0], (double) s[1] + diff[1] };
+    double y[2] { (double) s[0] + diff[0] + bass, (double) s[1] + diff[1] + bass };
     toneLow.tick(y[0], y[1]); toneLowMid.tick(y[0], y[1]); toneMid.tick(y[0], y[1]); toneHigh.tick(y[0], y[1]); airShelf.tick(y[0], y[1]);
 
     // width: only the side signal of the highs changes, so the mono sum stays the same

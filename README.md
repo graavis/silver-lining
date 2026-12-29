@@ -23,3 +23,7 @@ JUCE is used under the AGPLv3 for private testing. The project's own license is 
 - `tools/song.sh` renders a clip through every flavor at several knob settings (needs `build-test/song/in.f32`, 44.1 kHz stereo float)
 - `tools/measure.cpp` compares renders with the original: tone per band, crest, dynamics, width, mono
 - `tools/thd.cpp` measures distortion
+
+## Going back to an older version
+
+Built plugins are kept in `releases/` (not in git). `tools/use-version.sh 0.2.1` puts that version back.
