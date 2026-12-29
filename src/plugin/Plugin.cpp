@@ -21,7 +21,8 @@ public:
         juce::AudioProcessorValueTreeState::ParameterLayout l;
         for (int i = 0; i < 3; ++i)
             l.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID { knobIds[i], 1 }, knobNames[i],
-                juce::NormalisableRange<float>(0.0f, 100.0f), flavorStart[0][i]));
+                juce::NormalisableRange<float>(0.0f, 100.0f), flavorStart[0][i],
+                juce::AudioParameterFloatAttributes().withStringFromValueFunction([](float v, int) { return juce::String(juce::roundToInt(v)); })));
         l.add(std::make_unique<juce::AudioParameterChoice>(juce::ParameterID { "flavor", 1 }, "Flavor",
             juce::StringArray(flavorNames, 4), 0));
         l.add(std::make_unique<juce::AudioParameterBool>(juce::ParameterID { "bypass", 1 }, "Bypass", false));
@@ -91,7 +92,6 @@ public:
             s.setTextBoxStyle(juce::Slider::TextBoxBelow, false, 70, 20);
             addAndMakeVisible(s);
             link[i] = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment>(p.state, knobIds[i], s);
-            s.setNumDecimalPlacesToDisplay(0);
             label[i].setText(knobNames[i], juce::dontSendNotification);
             label[i].setJustificationType(juce::Justification::centred);
             addAndMakeVisible(label[i]);
@@ -99,6 +99,7 @@ public:
         for (int f = 0; f < 4; ++f) {
             flavorButton[f].setButtonText(flavorNames[f]);
             flavorButton[f].onClick = [this, f] { proc.chooseFlavor(f); };
+            flavorButton[f].setColour(juce::TextButton::buttonOnColourId, juce::Colour(0xff42a2c8));
             addAndMakeVisible(flavorButton[f]);
         }
         bypassButton.setButtonText("Bypass");
