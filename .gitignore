@@ -1,0 +1,7 @@
+build*/
+.tools/
+JUCE/
+.DS_Store
+*.f32
+*.wav
+previews/

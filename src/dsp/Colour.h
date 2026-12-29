@@ -1,0 +1,152 @@
+// Heat (saturation) and Air (exciter). Runs at 4x. Produces only the *difference* to the clean signal,
+// so with the knobs at zero the path contributes exactly nothing.
+#pragma once
+#include "Filters.h"
+
+namespace sl {
+
+enum Flavor { Warm = 0, Punch, Shine, Dirt, NumFlavors };
+
+struct FlavorVoice {
+    double maxDrive, preDb, lowDb, midF, midDb, highDb, evenAir, airFreq;
+};
+inline const FlavorVoice& voice(int f) {
+    static const FlavorVoice v[NumFlavors] {
+        //drive pre  low  midF  mid  high  even  airF
+        { 4.0, -1.5, 1.2,  350, 0.4, -1.0, 0.70, 4000 },  // Warm: soft, even harmonics
+        { 5.5,  0.0, 1.0, 2800, 0.9,  0.2, 0.45, 4000 },  // Punch: dense, transients kept
+        { 2.4,  4.0, 0.0,  300,-0.6,  1.4, 0.60, 5000 },  // Shine: light, bright
+        { 13.,  1.5, 0.4, 1300, 1.4, -1.2, 0.35, 3500 },  // Dirt: hard, gritty
+    };
+    return v[f];
+}
+
+inline float shape(int f, float x) {
+    switch (f) {
+        case Warm:  { constexpr float b = 0.35f, tb = 0.33637554f, k = 1.0f / (1.0f - tb * tb); return (std::tanh(x + b) - tb) * k; }
+        case Punch: return std::tanh(x);
+        case Shine: { constexpr float b = 0.12f, sb = 0.11914524f; const float t = x + b; return (t / std::sqrt(1.0f + t * t) - sb) * 1.0216774f; }
+        default:    { const float t = x + 0.12f, q = t * t; return t / std::sqrt(std::sqrt(1.0f + q * q)) - 0.11999378f; }
+    }
+}
+
+struct Colour {
+    double sr4 = 192000;
+    // per flavor filters
+    struct Voice {
+        Svf pre, post;              // tilt before the shaper, inverse tilt after
+        double weight = 0, drive = 1, driveStep = 0, makeup = 1, makeupStep = 0;
+        bool idle = true;
+    } v[NumFlavors];
+    Svf low, dc, airOut;
+    GlideSvf airHp1, airHp2;
+    double level = 0, accIn = 0;    // slow level of what enters the shaper
+    double env = 0, envA = 0, envR = 0;
+    double mix = 0, mixStep = 0, air = 0, airStep = 0, even = 0.5, weightStep = 0;
+    int flavor = 0;
+
+    void prepare(double sr) {
+        sr4 = sr * 4;
+        for (int f = 0; f < NumFlavors; ++f) {
+            v[f].pre.highShelf(Svf::warp(3000, sr4), 0.7071, voice(f).preDb);
+            v[f].post.highShelf(Svf::warp(3000, sr4), 0.7071, -voice(f).preDb * 0.8);
+        }
+        low.highpass(Svf::warp(120, sr4), 0.7071);
+        dc.highpass(Svf::warp(100, sr4), 0.7071);
+        airOut.highpass(Svf::warp(6500, sr4), 0.7071);
+        envA = 1 - std::exp(-1.0 / (0.002 * sr4)); envR = 1 - std::exp(-1.0 / (0.05 * sr4));
+        weightStep = 1.0 / (0.05 * sr4);
+        reset(0);
+    }
+    void clearVoice(Voice& x) { x.pre.reset(); x.post.reset(); x.driveStep = x.makeupStep = 0; }
+    void reset(int f) {
+        flavor = f;
+        for (int i = 0; i < NumFlavors; ++i) { clearVoice(v[i]); v[i].weight = i == f ? 1 : 0; v[i].idle = i != f; v[i].drive = 0; v[i].makeup = 1; }
+        level = accIn = 0; low.reset(); dc.reset(); airHp1.reset(); airHp2.reset(); airOut.reset(); env = 0; mix = mixStep = air = airStep = 0;
+        setAirFreq(voice(f).airFreq, 1, true); even = voice(f).evenAir;
+    }
+    void setAirFreq(double f, int steps, bool jump) {
+        const double g = Svf::warp(f, sr4);
+        airHp1.set([&](Svf& s) { s.highpass(g, 0.54); }, steps, jump);
+        airHp2.set([&](Svf& s) { s.highpass(g, 1.31); }, steps, jump);
+    }
+
+    // Gain that restores the level the shaper takes away, for a signal of the given rms (Gaussian estimate).
+    // Follows the drive instantly, so moving a knob never leaves a stale gain behind.
+    static double makeupFor(int f, double drive, double rms) {
+        const double s = drive * rms;
+        if (s < 1e-4) return 1.0;
+        double w = 0, m = 0, e = 0;
+        for (int i = -8; i <= 8; ++i) {
+            const double z = 0.4 * i, p = std::exp(-0.5 * z * z), y = shape(f, (float) (s * z));
+            w += p; m += p * y; e += p * y * y;
+        }
+        m /= w; e = e / w - m * m;
+        return std::min(6.0, std::max(0.7, s / std::sqrt(std::max(1e-12, e))));
+    }
+
+    // called once per control chunk of n base-rate samples. heat, airAmt 0..1; ref = level reference gain
+    void update(int newFlavor, double heat, double airAmt, double ref, int n) {
+        const double steps = 4.0 * n;
+        if (newFlavor != flavor) {
+            flavor = newFlavor;
+            if (v[flavor].idle) { clearVoice(v[flavor]); v[flavor].idle = false; v[flavor].drive = 0; }
+        }
+        const double k = 1 - std::exp(-(n * 4.0 / sr4) / 0.35);
+        const double in = accIn / (2 * steps); accIn = 0;
+        if (in > 1e-7) level += k * (in - level);   // hold during silence
+        const double rms = std::sqrt(level);
+        double af = 0, ev = 0, ws = 0;
+        for (int f = 0; f < NumFlavors; ++f) {
+            auto& x = v[f];
+            const double w = x.weight + 1e-9; af += w * voice(f).airFreq; ev += w * voice(f).evenAir; ws += w;
+            if (x.idle) continue;
+            const double d = std::pow(voice(f).maxDrive, heat) * ref;
+            const double m = makeupFor(f, d, rms);
+            if (x.drive <= 0) { x.drive = d; x.makeup = m; }
+            x.driveStep = (d - x.drive) / steps;
+            x.makeupStep = (m - x.makeup) / steps;
+        }
+        setAirFreq(af / ws, 4 * n, false); even = ev / ws;
+        const double mt = std::min(1.0, heat * 2.5); // fades the shaper in over the first part of the knob
+        mixStep = (mt - mix) / steps; airStep = (airAmt - air) / steps;
+        if (mt == mix) mixStep = 0;
+    }
+    void endChunk(double heat, double airAmt) { mix = std::min(1.0, heat * 2.5); air = airAmt; } // remove rounding drift
+
+    inline void tick(float inL, float inR, float& outL, float& outR) {
+        double hl = 0, hr = 0;
+        const double bl = low.tick(0, inL), br = low.tick(1, inR);
+        accIn += bl * bl + br * br;
+        for (int f = 0; f < NumFlavors; ++f) {
+            auto& x = v[f];
+            if (x.idle) continue;
+            x.weight = f == flavor ? std::min(1.0, x.weight + weightStep) : x.weight - weightStep;
+            if (x.weight <= 0) { x.weight = 0; x.idle = true; continue; }
+            x.drive += x.driveStep; x.makeup += x.makeupStep;
+            const double id = 1.0 / x.drive;
+            const double sl = x.post.tick(0, shape(f, (float) (x.drive * x.pre.tick(0, bl))) * id);
+            const double sr = x.post.tick(1, shape(f, (float) (x.drive * x.pre.tick(1, br))) * id);
+            hl += x.weight * (x.makeup * sl - bl); hr += x.weight * (x.makeup * sr - br);
+        }
+        mix += mixStep;
+        hl = mix * dc.tick(0, hl); hr = mix * dc.tick(1, hr);
+
+        double al = inL + hl, ar = inR + hr;
+        airHp1.tick(al, ar); airHp2.tick(al, ar);
+        const double p = std::max(std::abs(al), std::abs(ar));
+        env += (p > env ? envA : envR) * (p - env);
+        const double ie = 1.0 / (1.5 * env + 1e-6);
+        air += airStep;
+        const double g = 0.9 * air * env;
+        hl += airOut.tick(0, excite(al * ie)) * g;
+        hr += airOut.tick(1, excite(ar * ie)) * g;
+        outL = (float) hl; outR = (float) hr;
+    }
+    inline double excite(double u) const {
+        const double t = u / std::sqrt(1 + u * u);
+        return even * t * t + (1 - even) * (u - t);  // new harmonics only: 2nd-type and 3rd-type parts
+    }
+};
+
+} // namespace sl
