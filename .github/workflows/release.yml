@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
+# Run by hand. Takes the installers from the newest build of main that passed everything, and puts them in a draft release.
+# A person looks at the draft and publishes it, which also makes the version tag, on exactly the source that was built.
+name: Prepare release
+on: workflow_dispatch
+permissions:
+  contents: write
+  actions: read
+jobs:
+  draft:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - run: |
+          read -r RUN SHA < <(gh run list --workflow build.yml --branch main --event push --status success --limit 1 --json databaseId,headSha --jq '.[0]|"\(.databaseId) \(.headSha)"')
+          V="$(gh api -H 'Accept: application/vnd.github.raw' "repos/$GH_REPO/contents/CMakeLists.txt?ref=$SHA" | sed -n 's/^project(SilverLining VERSION \([0-9.]*\).*/\1/p')"
+          echo "version $V, build $RUN, source $SHA"; [ -n "$V" ]
+          if gh release view "v$V" > /dev/null 2>&1; then echo "v$V already has a release: raise the version in CMakeLists.txt, or delete that draft"; exit 1; fi
+          gh run download "$RUN" --pattern 'plugin-*' --dir got; mkdir dist
+          for f in Mac.pkg Windows.zip Linux.tar.gz; do mv got/*/"Silver-Lining-$V-$f" "dist/Silver-Lining-$f"; done   # no version in the names, so the README's links always get the newest
+          cd dist; sha256sum * > ../SHA256SUMS.txt; mv ../SHA256SUMS.txt .; ls -l; cat SHA256SUMS.txt
+          gh release create "v$V" --target "$SHA" --draft --title "Silver Lining $V" --notes "How to install: see the [README](https://github.com/$GH_REPO#install). The source code of this version is below." *

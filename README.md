@@ -75,7 +75,7 @@ The plugins end up in `build/SilverLining_artefacts/Release`. On a Mac, `tools/i
 
 **Update notice.** Silver Lining can show a small notice when a newer version is out. It asks GitHub for the newest version number at most once a day, only when you open its window, and sends nothing about you or your music. It never downloads or installs anything. To build a copy that never uses the network, leave `SILVERLINING_UPDATE_REPO` in `CMakeLists.txt` empty. To see the notice while developing, start your music app with `SILVERLINING_FAKE_UPDATE=9.9.9` in its environment.
 
-**Releases.** Raise the version in `CMakeLists.txt`. On GitHub, open Actions > Build > Run workflow, tick "Also prepare a draft release" and run it. It builds, installs and tests everything, then leaves a draft under Releases. Nothing is public until a person publishes the draft.
+**Releases.** Raise the version in `CMakeLists.txt` and push it to `main`. When the build has passed, open Actions > Prepare release > Run workflow on GitHub. It puts the tested installers in a draft under Releases. Nothing is public until a person publishes the draft.
 
 ## License
 
