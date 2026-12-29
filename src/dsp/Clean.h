@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Clean: spectrum analyser plus adaptive EQ (dynamic mud / harshness cuts and a slow tonal balance).
 #pragma once
 #include "Filters.h"

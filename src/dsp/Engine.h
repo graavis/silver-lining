@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Silver Lining audio engine. prepare() allocates; process() never allocates or locks.
 #pragma once
 #include "Clean.h"

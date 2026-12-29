@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Draws the three living shapes: true multiply overprint on white, halo, bubbles and film grain.
 // Works on plain pixels, so it looks the same on every platform.
 #pragma once

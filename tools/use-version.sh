@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
 # use-version.sh 0.2.1   puts a stored version from releases/ back into your plugin folders
 set -e
 cd "$(dirname "$0")/.."; R="releases/$1"; P="$HOME/Library/Audio/Plug-Ins"

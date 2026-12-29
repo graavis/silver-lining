@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
 # song.sh <sltest binary> <prefix>: render the reference clip per flavor at start values, 50 and 100 (all in parallel)
 cd "$(dirname "$0")/.." || exit 1; S=${SONG:-build-test/song}
 i=0; for n in Warm Punch Shine Dirt; do

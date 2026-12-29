@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Silver Lining DSP - basic filters. Plain C++17, no framework.
 #pragma once
 #include <algorithm>

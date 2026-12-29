@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // "New version available": asks GitHub for the newest release at most once a day, on its own thread.
 // Off, with no network and no files touched, while SILVERLINING_UPDATE_REPO is empty (see CMakeLists.txt).
 // It only ever shows a notice and opens the release page. It never downloads or installs anything.

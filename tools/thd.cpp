@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Distortion of a steady tone at a realistic level: all harmonics up to 20 kHz, and the part above 7 kHz.  thd "c h a,c h a,c h a,c h a"
 #include "Engine.h"
 #include <cstdio>

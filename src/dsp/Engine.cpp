@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 #include "Engine.h"
 #include <cstdint>
 #if defined(__SSE2__) || defined(_M_X64)

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Silver Lining command line tests.   sltest            run all checks
 //                                     sltest render in.f32 out.f32 rate clean heat air flavor   (interleaved stereo float)
 #include "../src/dsp/Engine.h"

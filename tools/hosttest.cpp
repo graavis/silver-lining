@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Loads the finished plugin like a DAW does.  hosttest <AudioUnit|VST3> <path or identifier>
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <chrono>
@@ -27,13 +29,20 @@ static double diff(const juce::AudioBuffer<float>& o, const juce::AudioBuffer<fl
 static const char* const knobTitle[] { "Clean", "Heat", "Air" };
 bool captureWindow(void* nativeView, const char* pngPath);   // capture.mm
 struct Win : juce::DocumentWindow { Win() : DocumentWindow("Silver Lining test", juce::Colours::white, 0) { setUsingNativeTitleBar(true); } };
+static double threadSeconds() {      // processor time of this thread; not measured on Windows
+   #if JUCE_WINDOWS
+    return 0;
+   #else
+    timespec ts; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts); return (double) ts.tv_sec + (double) ts.tv_nsec * 1e-9;
+   #endif
+}
 static double cpuSeconds() { return (double) clock() / CLOCKS_PER_SEC; }
 
 // Opens the real plugin window, takes pictures in every state, measures what the window costs, then opens and closes it repeatedly.
 static int window(Inst& p, const juce::File& folder) {
     auto loop = [](int ms) { juce::MessageManager::getInstance()->runDispatchLoopUntil(ms); };
     std::atomic<bool> stop { false }; std::atomic<float> loud { 1 }; std::atomic<double> audioCpu { 0 };
-    std::thread audio([&] { const auto in = music(48000, 4); int at = 0; juce::MidiBuffer m; auto next = std::chrono::steady_clock::now(); while (! stop) { juce::AudioBuffer<float> b(2, 512); for (int c = 0; c < 2; ++c) b.copyFrom(c, 0, in, c, at, 512); b.applyGain(loud); at = (at + 512) % (in.getNumSamples() - 512); p.processBlock(b, m); { timespec ts; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts); audioCpu = (double) ts.tv_sec + ts.tv_nsec * 1e-9; } next += std::chrono::microseconds(10667); std::this_thread::sleep_until(next); } });
+    std::thread audio([&] { const auto in = music(48000, 4); int at = 0; juce::MidiBuffer m; auto next = std::chrono::steady_clock::now(); while (! stop) { juce::AudioBuffer<float> b(2, 512); for (int c = 0; c < 2; ++c) b.copyFrom(c, 0, in, c, at, 512); b.applyGain(loud); at = (at + 512) % (in.getNumSamples() - 512); p.processBlock(b, m); audioCpu = threadSeconds(); next += std::chrono::microseconds(10667); std::this_thread::sleep_until(next); } });
     struct Use { double audio, rest; };
     auto usage = [&](int ms) { const double a = cpuSeconds(), b = audioCpu, t = juce::Time::getMillisecondCounterHiRes(); loop(ms); const double s = (juce::Time::getMillisecondCounterHiRes() - t) / 1000, x = audioCpu - b; return Use { 100 * x / s, 100 * (cpuSeconds() - a - x) / s }; };
     loop(500); const auto closed = usage(4000); loud = 0; loop(1500); const auto closedSilent = usage(3000); loud = 1;

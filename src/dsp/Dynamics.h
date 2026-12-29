@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Three-band compressor: downward plus some upward, program-dependent release.
 // Thresholds follow each band's own running level, so it adds density without retuning the balance.
 // Bands are split so that they add up to the input exactly: with no gain change the signal is untouched.

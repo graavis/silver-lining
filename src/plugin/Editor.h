@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // The window: three shapes that are the knobs, four flavor pills and a bypass button.
 #pragma once
 #include "Processor.h"
@@ -8,7 +10,8 @@
  #include <objc/message.h>
  #include <objc/runtime.h>
 #elif JUCE_WINDOWS
- #include <windows.h>
+ // declared here because windows.h defines everyday words such as "small" as macros
+ extern "C" __declspec(dllimport) int __stdcall SystemParametersInfoW(unsigned, unsigned, void*, unsigned);
 #endif
 
 inline bool systemReducesMotion() {
@@ -19,7 +22,7 @@ inline bool systemReducesMotion() {
             return ((BOOL (*)(id, SEL)) objc_msgSend)(ws, sel_registerName("accessibilityDisplayShouldReduceMotion"));
     return false;
 #elif JUCE_WINDOWS
-    BOOL on = TRUE; return SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &on, 0) && ! on;
+    int on = 1; return SystemParametersInfoW(0x1042 /* SPI_GETCLIENTAREAANIMATION */, 0, &on, 0) && ! on;
 #else
     return false;
 #endif

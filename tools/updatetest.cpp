@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Tests the update check against a small fake server on this computer. Never talks to the internet.
 #include <juce_events/juce_events.h>
 #include "../src/plugin/Updates.h"
@@ -42,7 +44,7 @@ int main() {
     { ++n; srv.body = "<html>oops</html>"; Checker a(cfg()); const int h = srv.hits; check(go(a) && go(a) && a.notice().isEmpty() && srv.hits == h + 1, "bad answer: silent, no retry the same day"); }
     { ++n; srv.body = json("v0.5.0"); srv.status = 500; Checker a(cfg()); check(go(a) && a.notice().isEmpty(), "server error: silent"); srv.status = 200; }
     { ++n; auto c = cfg(); c.api = "http://127.0.0.1:1"; Checker a(c); check(go(a) && a.notice().isEmpty(), "nothing answers (offline): silent"); }
-    { ++n; auto c = cfg(); c.settings = juce::File("/dev/null/x/s.json"); Checker a(c); const int h = srv.hits; check(go(a) && srv.hits == h, "settings can't be saved: doesn't ask"); }
+    { ++n; auto c = cfg(); const auto file = dir.getChildFile("a-file"); file.replaceWithText("x"); c.settings = file.getChildFile("x").getChildFile("s.json"); Checker a(c); const int h = srv.hits; check(go(a) && srv.hits == h, "settings can't be saved: doesn't ask"); }
     { ++n; auto c = cfg(); c.repo = ""; Checker a(c); const int h = srv.hits; a.windowOpened(); juce::Thread::sleep(300); check(a.requests == 0 && a.rounds == 0 && srv.hits == h && ! c.settings.exists() && a.page().isEmpty(), "no repository set: no request, no file"); }
     { ++n; auto c = cfg(); c.repo = ""; c.fake = "9.9.9"; Checker a(c); a.windowOpened(); check(a.notice() == "9.9.9" && a.requests == 0, "developer override"); a.dismiss(); check(a.notice().isEmpty() && ! c.settings.exists(), "which leaves no trace"); }
     { srv.hang = true; ++n; Checker a(cfg()); const auto t = juce::Time::getMillisecondCounter(); check(go(a) && a.notice().isEmpty() && juce::Time::getMillisecondCounter() - t < 2500, "server hangs: gives up after the timeout"); }

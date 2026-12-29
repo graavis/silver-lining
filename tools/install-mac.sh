@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
 # Signs the built plugins for this Mac only (ad-hoc) and installs them for the current user.
 # Replaces only earlier Silver Lining builds.
 set -e

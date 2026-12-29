@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Heat (saturation) and Air (exciter). Runs at 4x. Produces only the *difference* to the clean signal,
 // so with the knobs at zero the path contributes exactly nothing.
 #pragma once

@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Hidden helpers, all driven by Heat: parallel smash, punch keeper, fake sub. None of them adds latency.
 #pragma once
 #include "Filters.h"

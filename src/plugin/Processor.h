@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // The plugin itself: parameters, session state and the hand-over to the sound engine in src/dsp.
 #pragma once
 #include <juce_audio_utils/juce_audio_utils.h>

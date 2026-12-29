@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Draws the window in many states and checks its behaviour.  uitest <folder for pictures>
 #include "../src/plugin/Processor.h"
 #include "../src/plugin/Editor.h"

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
 cmake_minimum_required(VERSION 3.22)
 set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "")
 if(APPLE AND NOT CMAKE_OSX_ARCHITECTURES)
@@ -6,9 +8,13 @@ endif()
 if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
+set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # Windows: nothing extra to install
 project(SilverLining VERSION 0.4.1 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
+if(MSVC)
+  add_compile_options(/utf-8 /bigobj)
+endif()
 
 # Sound engine: no framework needed.
 add_library(silverlining_dsp STATIC src/dsp/Engine.cpp)
@@ -17,7 +23,7 @@ target_include_directories(silverlining_dsp PUBLIC src/dsp)
 add_executable(sltest tools/sltest.cpp)
 target_link_libraries(sltest PRIVATE silverlining_dsp)
 
-# JUCE 9.0.7, checked out into ./JUCE (not committed).
+# JUCE 9.0.7, a git submodule pinned to one commit.
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   add_subdirectory(JUCE)
   set(SL_FORMATS VST3)
@@ -61,11 +67,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   set_target_properties(uitest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
 
   # The update check against a fake server on this computer.
-  juce_add_console_app(updatetest)
+  juce_add_console_app(updatetest NEEDS_CURL TRUE)
   target_sources(updatetest PRIVATE tools/updatetest.cpp)
-  target_compile_definitions(updatetest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+  target_compile_definitions(updatetest PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=$<PLATFORM_ID:Linux> JUCE_LOAD_CURL_SO_LAZILY=1)
   target_link_libraries(updatetest PRIVATE juce::juce_audio_utils juce::juce_recommended_config_flags)
   set_target_properties(updatetest PROPERTIES EXCLUDE_FROM_ALL TRUE OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
 else()
-  message(STATUS "JUCE folder not found: building only the engine and its tests")
+  message(STATUS "JUCE not found: building only the engine and its tests. Run: git submodule update --init")
 endif()

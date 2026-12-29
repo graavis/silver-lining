@@ -1,3 +1,5 @@
+// SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+// SPDX-License-Identifier: AGPL-3.0-only
 // Compares rendered files with the original.  measure rate in.f32 out.f32...   (interleaved stereo float, latency removed)
 #include "../src/dsp/Output.h"
 #include <cstdio>
