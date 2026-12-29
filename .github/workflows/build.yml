@@ -189,5 +189,6 @@ jobs:
         run: |
           V="$(sed -n 's/^project(SilverLining VERSION \([0-9.]*\).*/\1/p' CMakeLists.txt)"; TAG="v$V"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then echo "$TAG already has a release: raise the version in CMakeLists.txt, or delete that draft"; exit 1; fi
-          cd dist; ls -l; [ "$(ls | wc -l)" = 3 ]; sha256sum * > ../SHA256SUMS.txt; mv ../SHA256SUMS.txt .; cat SHA256SUMS.txt
+          cd dist; for f in *; do mv "$f" "${f/-$V-/-}"; done   # no version in the names, so the README's links always get the newest
+          ls -l; for f in Mac.pkg Windows.zip Linux.tar.gz; do test -f "Silver-Lining-$f"; done; sha256sum * > ../SHA256SUMS.txt; mv ../SHA256SUMS.txt .; cat SHA256SUMS.txt
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "Silver Lining $V" --notes "How to install: see the [README](https://github.com/$GITHUB_REPOSITORY#install). The source code of this version is below." *

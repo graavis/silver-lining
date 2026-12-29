@@ -27,11 +27,11 @@ With all three knobs at 0 the sound passes through untouched. Silver Lining adds
 
 ## Install
 
-Close your music app and get the download for your system from [Releases](../../releases):
+Close your music app and get the download for your system:
 
 | | Mac | Windows | Linux |
 |---|---|---|---|
-| Download | `Silver-Lining-…-Mac.pkg` | `Silver-Lining-…-Windows.zip` | `Silver-Lining-…-Linux.tar.gz` |
+| Download | [Silver-Lining-Mac.pkg](../../releases/latest/download/Silver-Lining-Mac.pkg) | [Silver-Lining-Windows.zip](../../releases/latest/download/Silver-Lining-Windows.zip) | [Silver-Lining-Linux.tar.gz](../../releases/latest/download/Silver-Lining-Linux.tar.gz) |
 | Format | Audio Unit and VST3 | VST3 | VST3 |
 | Needs | macOS 11 or later, Apple silicon or Intel | 64-bit Windows 10 or 11 | A 64-bit Intel or AMD computer and glibc 2.35 or later, such as Ubuntu 22.04, Debian 12 or Fedora 36 |
 
@@ -41,7 +41,7 @@ The Mac and Windows installers are not signed, so your computer will warn you th
 - **Windows:** unzip, and open the `.exe`. If Windows says it protected your PC, choose More info, then Run anyway.
 - **Linux:** unpack the download. In a terminal in that folder, run `./install.sh`. It puts Silver Lining in `~/.vst3` and needs no administrator rights. `./install.sh remove` takes it out again.
 
-Updating? Install over the old version. You can check your download against `SHA256SUMS.txt` in the same release.
+Updating? Install over the old version. You can check your download against `SHA256SUMS.txt` under [Releases](../../releases).
 
 ## What has been tested
 
