@@ -54,6 +54,11 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
     PRIVATE silverlining_dsp silverlining_assets juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
+  if(MSVC)
+    add_custom_command(TARGET SilverLining_VST3 POST_BUILD VERBATIM COMMAND "${CMAKE_COMMAND}"
+      "-DFILE=$<TARGET_FILE_DIR:SilverLining_VST3>/../Resources/moduleinfo.json" -P "${CMAKE_CURRENT_SOURCE_DIR}/packaging/win/maker-name.cmake")
+  endif()
+
   # Loads the built plugin like a DAW and checks latency, bypass and session save/restore.
   juce_add_console_app(hosttest)
   target_sources(hosttest PRIVATE tools/hosttest.cpp tools/capture$<IF:$<PLATFORM_ID:Darwin>,.mm,.cpp>)
