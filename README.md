@@ -72,7 +72,7 @@ The plugins end up in `build/SilverLining_artefacts/Release`. On a Mac, `tools/i
 | `tools/measure.cpp`, `tools/thd.cpp`, `tools/song.sh` | Tuning tools |
 | `tools/use-version.sh` | Puts an older build from a local `releases` folder back on a Mac |
 
-**Update notice.** Silver Lining can show a small notice when a newer version is out. It asks GitHub for the newest version number at most once a day, only when you open its window, and sends nothing about you or your music. It never downloads or installs anything. It is off while `SILVERLINING_UPDATE_REPO` in `CMakeLists.txt` is empty, and then the plugin never uses the network. To see the notice while developing, start your music app with `SILVERLINING_FAKE_UPDATE=9.9.9` in its environment.
+**Update notice.** Silver Lining can show a small notice when a newer version is out. It asks GitHub for the newest version number at most once a day, only when you open its window, and sends nothing about you or your music. It never downloads or installs anything. To build a copy that never uses the network, leave `SILVERLINING_UPDATE_REPO` in `CMakeLists.txt` empty. To see the notice while developing, start your music app with `SILVERLINING_FAKE_UPDATE=9.9.9` in its environment.
 
 **Releases.** Pushing a tag such as `v0.5.0` that matches the version in `CMakeLists.txt` builds everything and prepares a draft release. Nothing is public until a person publishes the draft.
 
