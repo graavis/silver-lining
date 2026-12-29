@@ -1,0 +1,6 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
+# Ask macOS to notice the new Audio Unit without a restart.
+killall -9 AudioComponentRegistrar >/dev/null 2>&1
+exit 0

@@ -1,3 +1,6 @@
 * text=auto eol=lf
 assets/font/* -text
 *.png binary
+*.bmp binary
+*.ico binary
+*.nsi text eol=lf

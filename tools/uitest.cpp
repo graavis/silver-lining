@@ -30,7 +30,7 @@ int main(int argc, char** argv) {
     e->setVisible(true);
     auto at = [&](float x, float y) { auto* c = e->getComponentAt(juce::Point<int>((int) x, (int) y)); return c ? c->getTitle() : juce::String(); };
     check(at(326, 246) == "Clean" && at(455, 280) == "Heat" && at(570, 252) == "Air" && ! (at(200, 130) == "Clean"), "round hit areas, topmost shape wins");
-    p.level = 0; run(0.1); level(0); const float calm = e->scene().level; level(0.3f); check(calm < 0.01f && e->scene().level > 0.6f, "follows the level and rests in silence"); run(3); check(e->scene().level < 0.01f, "rests when the host stops");
+    p.level = 0; run(0.1); level(0); const float calm = e->scene().level; level(0.3f); if (systemReducesMotion()) check(calm == 0 && e->scene().level == 0, "stands still, because this computer asks for less motion"); else check(calm < 0.01f && e->scene().level > 0.6f, "follows the level and rests in silence"); run(3); check(e->scene().level < 0.01f, "rests when the host stops");
     // on the desktop the display drives the clock, so this comes after everything that uses the simulated one
     e->setTopLeftPosition(40, 60); e->addToDesktop(0); e->setVisible(true); juce::MessageManager::getInstance()->runDispatchLoopUntil(200);
     bool named = true; for (auto* n : { "Clean", "Heat", "Air" }) { auto* s = findChild<juce::Slider>(*e, n); named = named && s->getAccessibilityHandler() && s->getAccessibilityHandler()->getTitle() == n; } check(named && heat != nullptr, "controls have accessible names");

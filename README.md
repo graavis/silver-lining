@@ -25,28 +25,26 @@ With all three knobs at 0 the sound passes through untouched. Silver Lining adds
 
 ## Install
 
-Close your music app, download the zip for your system from [Releases](../../releases), unzip it and copy the plugin:
+Close your music app and get the download for your system from [Releases](../../releases):
 
-| System | Format | Copy to |
-|---|---|---|
-| Mac, macOS 11 or later, Apple silicon or Intel | Audio Unit: `Silver Lining.component` | `~/Library/Audio/Plug-Ins/Components` |
-| | VST3: `Silver Lining.vst3` | `~/Library/Audio/Plug-Ins/VST3` |
-| Windows 10 or 11, 64-bit | VST3: the whole `Silver Lining.vst3` folder | `C:\Program Files\Common Files\VST3` |
-| Linux, 64-bit Intel or AMD, glibc 2.35 or later | VST3: the whole `Silver Lining.vst3` folder | `~/.vst3` |
+| | Mac | Windows | Linux |
+|---|---|---|---|
+| Download | `Silver-Lining-…-Mac.pkg` | `Silver-Lining-…-Windows.zip` | `Silver-Lining-…-Linux.tar.gz` |
+| Format | Audio Unit and VST3 | VST3 | VST3 |
+| Needs | macOS 11 or later, Apple silicon or Intel | 64-bit Windows 10 or 11 | A 64-bit Intel or AMD computer and glibc 2.35 or later, such as Ubuntu 22.04, Debian 12 or Fedora 36 |
 
-In Logic it is under Audio FX > Audio Units > Dāvis.
+The Mac and Windows installers are not signed, so your computer will warn you the first time.
 
-**Mac:** the plugin is not signed with an Apple Developer ID, so macOS blocks it after a download. Once it is in place, open Terminal and run these two lines, then start your music app again:
+- **Mac:** open the `.pkg`. If macOS blocks it, go to System Settings > Privacy & Security and choose Open Anyway. In Logic, Silver Lining is then under Audio FX > Audio Units > Dāvis.
+- **Windows:** unzip, and open the `.exe`. If Windows says it protected your PC, choose More info, then Run anyway.
+- **Linux:** unpack the download. In a terminal in that folder, run `./install.sh`. It puts Silver Lining in `~/.vst3` and needs no administrator rights. `./install.sh remove` takes it out again.
 
-    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/Components/"Silver Lining.component"
-    xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Silver Lining.vst3"
-
-This tells macOS that you trust these two files. Only do it for a copy you downloaded from this page. You can check your download against `SHA256SUMS.txt` in the same release.
+Updating? Install over the old version. You can check your download against `SHA256SUMS.txt` in the same release.
 
 ## What has been tested
 
 - **Mac:** used on an Apple silicon Mac, in a test host and with Apple's `auval`.
-- **Windows and Linux:** built and checked by machines only. No person has used it there yet.
+- **Windows and Linux:** built, installed and checked by machines only. No person has used it there yet.
 
 If something is wrong, please [open an issue](../../issues).
 
@@ -65,6 +63,7 @@ The plugins end up in `build/SilverLining_artefacts/Release`. On a Mac, `tools/i
 |---|---|
 | `src/dsp` | The sound engine, plain C++17 with no framework |
 | `src/plugin` | The plugin (`Processor.h`), its window (`Editor.h`), the living shapes (`Stage.h`), the update notice (`Updates.h`) |
+| `packaging` | The installers for the three systems |
 | `tools/test.sh` | Builds and runs all engine tests with only a C++ compiler |
 | `tools/hosttest.cpp` | Loads the finished plugin like a music app does |
 | `tools/uitest.cpp` | Draws the window in many states and checks its controls |
@@ -74,7 +73,7 @@ The plugins end up in `build/SilverLining_artefacts/Release`. On a Mac, `tools/i
 
 **Update notice.** Silver Lining can show a small notice when a newer version is out. It asks GitHub for the newest version number at most once a day, only when you open its window, and sends nothing about you or your music. It never downloads or installs anything. To build a copy that never uses the network, leave `SILVERLINING_UPDATE_REPO` in `CMakeLists.txt` empty. To see the notice while developing, start your music app with `SILVERLINING_FAKE_UPDATE=9.9.9` in its environment.
 
-**Releases.** Pushing a tag such as `v0.5.0` that matches the version in `CMakeLists.txt` builds everything and prepares a draft release. Nothing is public until a person publishes the draft.
+**Releases.** Raise the version in `CMakeLists.txt`. On GitHub, open Actions > Build > Run workflow, tick "Also prepare a draft release" and run it. It builds, installs and tests everything, then leaves a draft under Releases. Nothing is public until a person publishes the draft.
 
 ## License
 

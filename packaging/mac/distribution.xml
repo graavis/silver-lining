@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-FileCopyrightText: 2026 Dāvis (graavis) -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<installer-gui-script minSpecVersion="2">
+  <title>Silver Lining</title>
+  <welcome file="welcome.html"/>
+  <options customize="never" require-scripts="false" hostArchitectures="arm64,x86_64"/>
+  <!-- for this user only, in the home folder: no administrator password -->
+  <domains enable_anywhere="false" enable_currentUserHome="true" enable_localSystem="false"/>
+  <allowed-os-versions><os-version min="11.0"/></allowed-os-versions>
+  <choices-outline><line choice="main"/></choices-outline>
+  <choice id="main" title="Silver Lining"><pkg-ref id="com.davis.silverlining.pkg"/></choice>
+  <pkg-ref id="com.davis.silverlining.pkg">Component.pkg</pkg-ref>
+</installer-gui-script>
