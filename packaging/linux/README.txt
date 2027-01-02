@@ -7,7 +7,7 @@ Fedora 36), and a music app that loads VST3 effects, such as REAPER, Bitwig Stud
 To install
 1. Close your music app.
 2. Open a terminal in this folder and run:  ./install.sh
-   It puts Silver Lining in ~/.vst3, in place of an earlier one.
+   It puts Silver Lining in ~/.vst3 and removes every older copy. Your songs, settings and presets stay.
    Or copy the "Silver Lining.vst3" folder into ~/.vst3 yourself.
 3. Open your music app and find Silver Lining among the VST3 effects. If it is missing, rescan plug-ins.
 

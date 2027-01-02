@@ -17,7 +17,7 @@ done
 part() { echo "<dict><key>RootRelativeBundlePath</key><string>$1</string><key>BundleIsRelocatable</key><false/><key>BundleIsVersionChecked</key><false/><key>BundleHasStrictIdentifier</key><true/><key>BundleOverwriteAction</key><string>upgrade</string></dict>"; }
 echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?><plist version=\"1.0\"><array>$(part "Components/Silver Lining.component")$(part "VST3/Silver Lining.vst3")</array></plist>" > "$B/parts.plist"
 cp packaging/mac/welcome.html "$B/res/"
-chmod +x packaging/mac/scripts/postinstall
+chmod +x packaging/mac/scripts/preinstall packaging/mac/scripts/postinstall
 pkgbuild --root "$B/root" --component-plist "$B/parts.plist" --scripts packaging/mac/scripts --identifier com.davis.silverlining.pkg \
   --version "$V" --install-location "/Library/Audio/Plug-Ins" "$B/Component.pkg"
 productbuild --distribution packaging/mac/distribution.xml --package-path "$B" --resources "$B/res" ${SIGN_PKG:+--sign "$SIGN_PKG"} "dist/Silver-Lining-$V-Mac.pkg"

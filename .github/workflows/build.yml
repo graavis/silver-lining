@@ -12,6 +12,8 @@ permissions:
   contents: read
 env:
   PLUGINVAL: https://github.com/Tracktion/pluginval/releases/download/v2.0.0-beta3
+  OLD: https://github.com/graavis/silver-lining/releases/download/v0.4.2     # every build is also installed over this one
+  MAKER: internetadraugi
 
 jobs:
   mac:
@@ -26,7 +28,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DCMAKE_OBJC_COMPILER_LAUNCHER=ccache -DCMAKE_OBJCXX_COMPILER_LAUNCHER=ccache
-          cmake --build build --parallel --target sltest SilverLining_AU SilverLining_VST3 hosttest uitest updatetest
+          cmake --build build --parallel --target sltest SilverLining_AU SilverLining_VST3 hosttest uitest updatetest vst3names
       - name: Engine tests
         run: SLTEST=./build/sltest JOBS=3 tools/test.sh
       - name: Window and update tests
@@ -37,6 +39,26 @@ jobs:
       - name: Make the installer
         if: success() || failure()     # show every problem in one run
         run: packaging/mac/build.sh
+      - name: Update from the last release, with older copies all over the place
+        if: success() || failure()     # show every problem in one run
+        run: |
+          curl -fsSL --retry 3 -o old.pkg "$OLD/Silver-Lining-Mac.pkg"
+          echo "0e051ffac6280ad522c96d7e2aa4575f6e69257f82c5fec9a6cf928ceaa58186  old.pkg" | shasum -a 256 -c -
+          P="$HOME/Library/Audio/Plug-Ins"; V="$P/VST3/Silver Lining.vst3"; AU="AudioUnit:Effects/aufx,SvLn,Dvis"
+          H="$(find build -name hosttest -type f -perm +111)"; N="$(find build -name vst3names -type f -perm +111)"
+          registered() { killall -9 AudioComponentRegistrar || true; for i in 1 2 3 4 5 6; do auval -a | grep "aufx SvLn Dvis" && return; sleep 5; done; return 1; }
+          installer -pkg old.pkg -target CurrentUserHomeDirectory; registered
+          echo "the last release:"; "$N" "$V/Contents/MacOS/Silver Lining" || true
+          "$H" VST3 "$V" --save "$PWD/old.vst3state"; "$H" AudioUnit "$AU" --save "$PWD/old.austate"
+          tools/update-test.sh plant
+          installer -pkg dist/*.pkg -target CurrentUserHomeDirectory; grep "Silver Lining:" /var/log/install.log | tail -8 || true
+          tools/update-test.sh check
+          for f in "$V" "$P/Components/Silver Lining.component"; do /usr/libexec/PlistBuddy -c "Print :CFBundleVersion" -c "Print :CFBundleIdentifier" "$f/Contents/Info.plist"; done
+          /usr/libexec/PlistBuddy -c "Print :AudioComponents:0:name" "$P/Components/Silver Lining.component/Contents/Info.plist" | tee /dev/stderr | grep -qx "$MAKER: Silver Lining"
+          "$N" "$V/Contents/MacOS/Silver Lining" "$MAKER"
+          registered | tee /dev/stderr | grep -q "$MAKER: Silver Lining"
+          "$H" VST3 "$V" --load "$PWD/old.vst3state"; "$H" AudioUnit "$AU" --load "$PWD/old.austate"
+          rm -r "$P/VST3/Other" "$P/Components/Other"
       - name: Install with the installer, load like a music app, auval
         if: success() || failure()     # show every problem in one run
         run: |
@@ -74,7 +96,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -A x64
-          cmake --build build --config Release --parallel --target sltest SilverLining_VST3 hosttest uitest updatetest
+          cmake --build build --config Release --parallel --target sltest SilverLining_VST3 hosttest uitest updatetest vst3names
       - name: Engine tests
         run: SLTEST=./build/Release/sltest.exe JOBS=4 tools/test.sh
       - name: Window and update tests
@@ -85,6 +107,45 @@ jobs:
       - name: Make the installer
         if: success() || failure()     # show every problem in one run
         run: packaging/win/build.sh
+      - name: Update from the last release, with older copies all over the place
+        if: success() || failure()     # show every problem in one run
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"; $PSNativeCommandUseErrorActionPreference = $false
+          function Run($exe) { $p = Start-Process $exe /S -Wait -PassThru; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
+          function Must($what, $ok) { if ($ok) { "  ok    $what" } else { "  FAIL  $what"; $script:bad = $true } }
+          Invoke-WebRequest "$env:OLD/Silver-Lining-Windows.zip" -OutFile old.zip
+          if ((Get-FileHash old.zip).Hash -ne "1521db96fbeef613e9b25cee7d6c1145af5380d65977f54cbb814cc9260692d5") { throw "not the last release" }
+          Expand-Archive old.zip old
+          $n = "Silver Lining"; $dll = "Contents\x86_64-win\$n.vst3"; $a = [char]0x101
+          $vst = "C:\Program Files\Common Files\VST3"; $own = "$env:LOCALAPPDATA\Programs\Common\VST3"; $x86 = "C:\Program Files (x86)\Common Files\VST3"
+          $names = (Get-ChildItem build -Recurse -Filter vst3names.exe)[0].FullName; $hosttest = (Get-ChildItem build -Recurse -Filter hosttest.exe | Where-Object FullName -like "*artefacts*")[0].FullName
+          Run (Get-ChildItem old -Recurse -Filter "*Setup.exe").FullName
+          "the last release:"; & $names "$vst\$n.vst3\$dll"
+          & $hosttest VST3 "$vst\$n.vst3" --save "$PWD\old.state"
+          # older copies: renamed, in the old maker's folder, in the user's own folder, and the plug-in file on its own
+          New-Item -ItemType Directory -Force "$vst\D${a}vis", "$vst\Other", $own, $x86 | Out-Null
+          foreach ($to in "$vst\$n 2.vst3", "$vst\D${a}vis\Renamed.vst3", "$own\$n.vst3", "$vst\Other\$n.vst3") { Copy-Item "$vst\$n.vst3" $to -Recurse }
+          Copy-Item "$vst\$n.vst3\$dll" "$x86\$n.vst3"; Copy-Item "$vst\$n.vst3\$dll" "$vst\D${a}vis\Just the file.vst3"
+          # another maker's plug-ins with the same name must survive
+          $json = "$vst\Other\$n.vst3\Contents\Resources\moduleinfo.json"; (Get-Content $json -Raw) -replace "4476697353764C6E", "4F74686572506C67" | Set-Content $json
+          Copy-Item "C:\Windows\System32\version.dll" "$vst\Other\Another.vst3"
+          $pre = "$([Environment]::GetFolderPath('MyDocuments'))\VST3 Presets"; $garbled = "D$([char]0xFFC4)$([char]0xFF81)vis"
+          foreach ($m in "D${a}vis", $garbled, "Someone") { New-Item -ItemType Directory -Force "$pre\$m\$n" | Out-Null; $m | Set-Content "$pre\$m\$n\My $m sound.vstpreset" }
+          Run (Get-ChildItem build/package -Recurse -Filter "*Setup.exe").FullName
+          $left = @(foreach ($d in $vst, $own, $x86) { Get-ChildItem $d -Recurse -File -Filter *.vst3 | ForEach-Object FullName }) | Sort-Object; $left
+          $want = @("$vst\Other\Another.vst3", "$vst\Other\$n.vst3\$dll", "$vst\$n.vst3\$dll") | Sort-Object
+          Must "only the new one and the other maker's are left" (($left -join "|") -eq ($want -join "|"))
+          Must "presets are in the new maker's folder" ((Test-Path "$pre\$env:MAKER\$n\My D${a}vis sound.vstpreset") -and (Test-Path "$pre\$env:MAKER\$n\My $garbled sound.vstpreset") -and @(Get-ChildItem "$pre\$env:MAKER\$n").Count -eq 2)
+          Must "the old presets are still there" ((Test-Path "$pre\D${a}vis\$n\My D${a}vis sound.vstpreset") -and (Test-Path "$pre\Someone\$n\My Someone sound.vstpreset"))
+          $apps = @(Get-ItemProperty "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*", "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*", "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*" -ErrorAction SilentlyContinue | Where-Object DisplayName -like "*$n*"); $apps | Format-List DisplayName, DisplayVersion
+          $v = [regex]::Match((Get-Content CMakeLists.txt -Raw), "SilverLining VERSION ([0-9.]+)").Groups[1].Value
+          Must "one entry under Apps, version $v" ($apps.Count -eq 1 -and $apps[0].DisplayVersion -eq $v)
+          & $names "$vst\$n.vst3\$dll" $env:MAKER; Must "the maker's name in every field" ($LASTEXITCODE -eq 0)
+          Must "the maker's name in the file's properties" ((Get-Item "$vst\$n.vst3\$dll").VersionInfo.CompanyName -eq $env:MAKER)
+          & $hosttest VST3 "$vst\$n.vst3" --load "$PWD\old.state"; Must "a song saved with the last release opens" ($LASTEXITCODE -eq 0)
+          Remove-Item -Recurse "$vst\Other"
+          if ($bad) { exit 1 }
       - name: Install with the installer, twice
         if: success() || failure()     # show every problem in one run
         shell: pwsh
@@ -92,8 +153,6 @@ jobs:
           $setup = (Get-ChildItem build/package -Recurse -Filter "*Setup.exe").FullName
           foreach ($i in 1, 2) { $p = Start-Process $setup /S -Wait -PassThru; if ($p.ExitCode) { throw "installer: $($p.ExitCode)" } }
           Get-ChildItem "C:/Program Files/Common Files/VST3/Silver Lining.vst3" -Recurse -File | ForEach-Object FullName
-          $info = Get-Content "C:/Program Files/Common Files/VST3/Silver Lining.vst3/Contents/Resources/moduleinfo.json" -Raw -Encoding utf8
-          if (-not $info.Contains("D$([char]0x101)vis")) { $info; throw "the maker's name is garbled" }
           Get-ItemProperty "HKLM:/Software/Microsoft/Windows/CurrentVersion/Uninstall/Silver Lining" | Format-List DisplayName, DisplayVersion, UninstallString, EstimatedSize
       - name: Load like a music app
         if: success() || failure()     # show every problem in one run
@@ -133,7 +192,7 @@ jobs:
       - name: Build
         run: |
           cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
-          cmake --build build --target sltest SilverLining_VST3 hosttest uitest updatetest
+          cmake --build build --target sltest SilverLining_VST3 hosttest uitest updatetest vst3names
       - name: Engine tests
         run: SLTEST=./build/sltest JOBS=4 tools/test.sh
       - name: Window and update tests
@@ -141,10 +200,22 @@ jobs:
           mkdir -p shots
           xvfb-run -a "$(find build -name uitest -type f -perm /111)" "$PWD/shots"
           xvfb-run -a "$(find build -name updatetest -type f -perm /111)"
-      - name: Make the download and install from it, twice
+      - name: Update from the last release, with older copies all over the place
         run: |
-          packaging/linux/build.sh; mkdir -p unpacked; tar -xzf dist/*.tar.gz -C unpacked
-          unpacked/*/install.sh; unpacked/*/install.sh
+          curl -fsSL --retry 3 -o old.tar.gz "$OLD/Silver-Lining-Linux.tar.gz"
+          echo "7891d00e74c6dfdb8b65d032f88c06ed60a5f822879a93bef1982d011fe4f3fc  old.tar.gz" | sha256sum -c -
+          mkdir -p old; tar -xzf old.tar.gz -C old; old/*/install.sh
+          P="$HOME/.vst3/Silver Lining.vst3"; B="$P/Contents/x86_64-linux/Silver Lining.so"; H="$(find build -name hosttest -type f -perm /111)"
+          echo "the last release:"; build/vst3names "$B" || true
+          xvfb-run -a "$H" VST3 "$P" --save "$PWD/old.state"
+          tools/update-test.sh plant
+          packaging/linux/build.sh; mkdir -p unpacked; tar -xzf dist/*.tar.gz -C unpacked; unpacked/*/install.sh
+          tools/update-test.sh check
+          build/vst3names "$B" "$MAKER"
+          xvfb-run -a "$H" VST3 "$P" --load "$PWD/old.state"
+          rm -r "$HOME/.vst3/Other"
+      - name: Install again, over itself
+        run: unpacked/*/install.sh
       - name: Load like a music app
         run: xvfb-run -a "$(find build -name hosttest -type f -perm /111)" VST3 "$HOME/.vst3/Silver Lining.vst3"
       - name: Uninstall

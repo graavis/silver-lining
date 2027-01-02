@@ -1,0 +1,33 @@
+#!/bin/sh
+# SPDX-FileCopyrightText: 2026 Dāvis (graavis)
+# SPDX-License-Identifier: AGPL-3.0-only
+# Before the new version goes in: removes every older Silver Lining on this Mac, whatever its file is called and whichever folder it is in.
+# A plug-in is only touched if its bundle ID says it is Silver Lining. Presets, settings and other plug-ins are left alone.
+ID="com.davis.silverlining"; NEW="$HOME/Library/Audio/Plug-Ins"
+
+older() {
+  for d in "$HOME/Library/Audio/Plug-Ins/Components/" "$HOME/Library/Audio/Plug-Ins/VST3/" "/Library/Audio/Plug-Ins/Components/" "/Library/Audio/Plug-Ins/VST3/"; do
+    [ ! -d "$d" ] || find "$d" -mindepth 1 -maxdepth 4 \( -name "*.component" -o -name "*.vst3" \) -prune -print 2>/dev/null
+  done | sed 's|//*|/|g' | while IFS= read -r p; do
+    case "$p" in "$NEW/Components/Silver Lining.component"|"$NEW/VST3/Silver Lining.vst3") continue ;; esac      # the installer replaces these two itself
+    [ "$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$p/Contents/Info.plist" 2>/dev/null)" != "$ID" ] || printf '%s\n' "$p"
+  done
+}
+
+older | while IFS= read -r p; do echo "Silver Lining: removing $p"; rm -rf "$p" 2>/dev/null || sudo -n rm -rf "$p" </dev/null 2>/dev/null; done
+
+# Still there: it was installed for every user of this Mac, and only an administrator can remove it. Asks for the password once.
+left="$(older)"; [ -n "$left" ] || exit 0
+set --; while IFS= read -r p; do set -- "$@" "$p"; done <<END
+$left
+END
+/usr/bin/osascript - "$@" <<'END'
+on run paths
+  set c to "/bin/rm -rf"
+  repeat with p in paths
+    set c to c & " " & quoted form of p
+  end repeat
+  do shell script c with prompt "An older Silver Lining is installed for every user of this Mac. To replace it, the installer has to remove that one." with administrator privileges
+end run
+END
+[ -z "$(older)" ] || { echo "Silver Lining: an older copy could not be removed, so nothing was installed: $(older)"; exit 1; }

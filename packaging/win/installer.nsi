@@ -31,7 +31,7 @@ Var Failed
 !define MUI_WELCOMEFINISHPAGE_BITMAP "side.bmp"
 !define MUI_WELCOMEFINISHPAGE_BITMAP_STRETCH AspectFitHeight
 !define MUI_WELCOMEPAGE_TITLE "Silver Lining ${VER}"
-!define MUI_WELCOMEPAGE_TEXT "Three knobs that make music sound better, as a 64-bit VST3 effect.$\r$\n$\r$\nClose your music app before you continue. If an earlier version is installed, this one replaces it.$\r$\n$\r$\nIt goes into the folder where music apps look for VST3 plug-ins:$\r$\nC:\Program Files\Common Files\VST3"
+!define MUI_WELCOMEPAGE_TEXT "Three knobs that make music sound better, as a 64-bit VST3 effect.$\r$\n$\r$\nClose your music app before you continue. This removes every earlier version. Your songs, settings and presets stay.$\r$\n$\r$\nIt goes into the folder where music apps look for VST3 plug-ins:$\r$\nC:\Program Files\Common Files\VST3"
 !define MUI_FINISHPAGE_TITLE "Silver Lining is installed"
 !define MUI_FINISHPAGE_TEXT "Open your music app and look for Silver Lining among the VST3 effects. If it is not there, rescan plug-ins in the app's settings."
 !insertmacro MUI_PAGE_WELCOME
@@ -83,7 +83,150 @@ FunctionEnd
 !insertmacro MoveAside ""
 !insertmacro MoveAside "un."
 
+; Removes every other Silver Lining from a VST3 folder and the folders in it, whatever its file is called. The plug-in's own ID decides,
+; not the name: all versions carry the same one. Presets, settings and other plug-ins are never touched.
+!define ID_HEX "4476697353764C6E"   ; in moduleinfo.json
+!define ID_TEXT "DvisSvLn"          ; the same bytes, in the plug-in itself
+Var Left        ; an older copy that could not be removed
+Var Found
+!macro HasText file text            ; $Found = 1 if the file contains the text
+  StrCpy $Found 0
+  ${If} ${FileExists} "${file}"
+    nsExec::Exec '"$SYSDIR\findstr.exe" /m /i /l /c:"${text}" "${file}"'
+    Pop $Found
+    ${If} $Found == 0
+      StrCpy $Found 1
+    ${Else}
+      StrCpy $Found 0
+    ${EndIf}
+  ${EndIf}
+!macroend
+
+Function CleanFolder                ; the folder is on the stack
+  Exch $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  FindFirst $R1 $R2 "$R0\*"
+  ${DoWhile} $R2 != ""
+    StrCpy $R3 "$R0\$R2"
+    System::Call 'kernel32::GetFileAttributesW(w R3) i .r0'
+    IntOp $1 $0 & 0x400             ; a link to somewhere else: leave it alone
+    IntOp $0 $0 & 0x10              ; a folder
+    ${If} $R2 == "."
+    ${OrIf} $R2 == ".."
+    ${OrIf} $1 <> 0
+    ${OrIf} $R3 == $Target          ; replaced separately
+    ${ElseIf} $0 = 0
+      StrCpy $1 $R2 "" -5
+      ${If} $1 == ".vst3"           ; the plug-in file on its own, copied by hand
+        !insertmacro HasText $R3 ${ID_TEXT}
+        ${If} $Found == 1
+          Push $R3
+          Call RemoveFile
+        ${EndIf}
+      ${EndIf}
+    ${ElseIf} ${FileExists} "$R3\Contents\*.*"
+      !insertmacro HasText "$R3\Contents\Resources\moduleinfo.json" ${ID_HEX}
+      ${If} $Found == 1
+        Push $R3
+        Call RemoveBundle
+      ${EndIf}
+    ${Else}
+      Push $R3
+      Call CleanFolder
+    ${EndIf}
+    FindNext $R1 $R2
+  ${Loop}
+  FindClose $R1
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+FunctionEnd
+
+Function RemoveFile                 ; the file is on the stack
+  Exch $0
+  again:
+  ClearErrors
+  Delete "$0"
+  ${If} ${Errors}
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "An older Silver Lining is in use. Close your music app, then try again.$\r$\n$\r$\n$0" /SD IDCANCEL IDRETRY again
+    StrCpy $Left $0
+  ${Else}
+    DetailPrint "Removed an older Silver Lining: $0"
+  ${EndIf}
+  Pop $0
+FunctionEnd
+
+Function RemoveBundle               ; the folder is on the stack
+  Exch $0
+  Push $1
+  Push $2
+  FindFirst $1 $2 "$0\Contents\x86_64-win\*.vst3"      ; the plug-in first: if a music app has it open, nothing else is removed
+  ${DoWhile} $2 != ""
+    Push "$0\Contents\x86_64-win\$2"
+    Call RemoveFile
+    FindNext $1 $2
+  ${Loop}
+  FindClose $1
+  ${If} $Left == ""
+    RMDir /r "$0\Contents"
+    RMDir "$0"
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
+; Music apps keep presets in a folder named after the plug-in's maker, which was "Dāvis" up to 0.4.2 (some apps garbled the ā).
+; Copies them to the new maker's folder the first time. The old ones stay where they are.
+Function KeepPresets                ; the "VST3 Presets" folder is on the stack
+  Exch $0
+  Push $1
+  Push $2
+  ${IfNot} ${FileExists} "$0\internetadraugi\Silver Lining\*.*"
+    FindFirst $1 $2 "$0\D*vis"
+    ${DoWhile} $2 != ""
+      ${If} ${FileExists} "$0\$2\Silver Lining\*.*"
+        CreateDirectory "$0\internetadraugi\Silver Lining"
+        CopyFiles /SILENT "$0\$2\Silver Lining\*.*" "$0\internetadraugi\Silver Lining"
+      ${EndIf}
+      FindNext $1 $2
+    ${Loop}
+    FindClose $1
+  ${EndIf}
+  Pop $2
+  Pop $1
+  Pop $0
+FunctionEnd
+
 Section
+  StrCpy $Left ""
+  Push "$COMMONFILES64\VST3"
+  Call CleanFolder
+  Push "$COMMONFILES32\VST3"
+  Call CleanFolder
+  ; each person's own VST3 folder; the administrator who types the password may be someone else
+  SetShellVarContext current
+  StrCpy $R8 "$PROFILE\.."
+  Push "$LOCALAPPDATA\Programs\Common\VST3"
+  Call CleanFolder
+  FindFirst $R6 $R7 "$R8\*"
+  ${DoWhile} $R7 != ""
+    ${If} $R7 != "."
+    ${AndIf} $R7 != ".."
+      Push "$R8\$R7\AppData\Local\Programs\Common\VST3"
+      Call CleanFolder
+    ${EndIf}
+    FindNext $R6 $R7
+  ${Loop}
+  FindClose $R6
+  SetShellVarContext all
+  ${If} $Left != ""
+    SetErrorLevel 2
+    Abort "The new version was not installed, because an older one is in the way: $Left"
+  ${EndIf}
   Call MoveAside
   ${If} $Failed == 1
     SetErrorLevel 2
@@ -100,6 +243,21 @@ Section
     MessageBox MB_ICONSTOP "Some files could not be written. Silver Lining may not be complete, so please run this installer again." /SD IDOK
     Abort "Some files could not be written."
   ${EndIf}
+  SetShellVarContext current
+  Push "$DOCUMENTS\VST3 Presets"
+  Call KeepPresets
+  FindFirst $R6 $R7 "$R8\*"
+  ${DoWhile} $R7 != ""
+    ${If} $R7 != "."
+    ${AndIf} $R7 != ".."
+      Push "$R8\$R7\Documents\VST3 Presets"
+      Call KeepPresets
+    ${EndIf}
+    FindNext $R6 $R7
+  ${Loop}
+  FindClose $R6
+  SetShellVarContext all
+  ClearErrors
   WriteRegStr HKLM "${KEY}" "DisplayName" "Silver Lining"
   WriteRegStr HKLM "${KEY}" "DisplayVersion" "${VER}"
   WriteRegStr HKLM "${KEY}" "DisplayIcon" "$PROGRAMFILES64\Silver Lining\silver-lining.ico"

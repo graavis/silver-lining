@@ -9,7 +9,7 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)
 endif()
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # Windows: nothing extra to install
-project(SilverLining VERSION 0.4.2 LANGUAGES C CXX)
+project(SilverLining VERSION 0.4.3 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(MSVC)
@@ -36,7 +36,7 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
   juce_add_plugin(SilverLining
     NEEDS_CURL TRUE   # Linux only: https for the update check
     PRODUCT_NAME "Silver Lining"
-    COMPANY_NAME "Dāvis"
+    COMPANY_NAME "internetadraugi"   # plain ASCII: JUCE garbles other letters in the VST3's Unicode class info
     BUNDLE_ID "com.davis.silverlining"
     PLUGIN_MANUFACTURER_CODE Dvis
     PLUGIN_CODE SvLn
@@ -54,10 +54,10 @@ if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/JUCE/CMakeLists.txt")
     PRIVATE silverlining_dsp silverlining_assets juce::juce_audio_utils
     PUBLIC juce::juce_recommended_config_flags juce::juce_recommended_warning_flags)
 
-  if(MSVC)
-    add_custom_command(TARGET SilverLining_VST3 POST_BUILD VERBATIM COMMAND "${CMAKE_COMMAND}"
-      "-DFILE=$<TARGET_FILE_DIR:SilverLining_VST3>/../Resources/moduleinfo.json" -P "${CMAKE_CURRENT_SOURCE_DIR}/packaging/win/maker-name.cmake")
-  endif()
+  # Reads the maker's name straight from a built VST3, in every field a music app may look at.
+  add_executable(vst3names EXCLUDE_FROM_ALL tools/vst3names.cpp)
+  target_include_directories(vst3names PRIVATE JUCE/modules/juce_audio_processors_headless/format_types/VST3_SDK)
+  target_link_libraries(vst3names PRIVATE ${CMAKE_DL_LIBS})
 
   # Loads the built plugin like a DAW and checks latency, bypass and session save/restore.
   juce_add_console_app(hosttest)

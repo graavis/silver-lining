@@ -1,6 +1,12 @@
 #!/bin/sh
 # SPDX-FileCopyrightText: 2026 Dāvis (graavis)
 # SPDX-License-Identifier: AGPL-3.0-only
+# Music apps keep presets in a folder named after the plug-in's maker, which was "Dāvis" up to 0.4.2 (some apps garbled the ā).
+# Copies them to the new maker's folder the first time. The old ones stay where they are.
+P="$HOME/Library/Audio/Presets"; new="$P/internetadraugi/Silver Lining"
+if [ ! -e "$new" ]; then
+  for old in "$P"/D*vis/"Silver Lining"; do [ ! -d "$old" ] || { mkdir -p "$new" && cp -Rpn "$old/." "$new/"; }; done
+fi
 # Ask macOS to notice the new Audio Unit without a restart.
 killall -9 AudioComponentRegistrar >/dev/null 2>&1
 exit 0

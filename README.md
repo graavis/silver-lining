@@ -37,11 +37,11 @@ Close your music app and get the download for your system:
 
 The Mac and Windows installers are not signed, so your computer will warn you the first time.
 
-- **Mac:** open the `.pkg`. If macOS blocks it, go to System Settings > Privacy & Security and choose Open Anyway. In Logic, Silver Lining is then under Audio FX > Audio Units > Dāvis.
+- **Mac:** open the `.pkg`. If macOS blocks it, go to System Settings > Privacy & Security and choose Open Anyway. In Logic, Silver Lining is then under Audio FX > Audio Units > internetadraugi (up to version 0.4.2: Dāvis).
 - **Windows:** unzip, and open the `.exe`. If Windows says it protected your PC, choose More info, then Run anyway.
 - **Linux:** unpack the download. In a terminal in that folder, run `./install.sh`. It puts Silver Lining in `~/.vst3` and needs no administrator rights. `./install.sh remove` takes it out again.
 
-Updating? Install over the old version. You can check your download against `SHA256SUMS.txt` under [Releases](../../releases).
+Updating? Install over the old version. The installer removes every older copy of Silver Lining and keeps your songs, settings and presets. You can check your download against `SHA256SUMS.txt` under [Releases](../../releases).
 
 ## What has been tested
 

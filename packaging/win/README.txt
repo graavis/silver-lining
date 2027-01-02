@@ -5,7 +5,8 @@ You need: 64-bit Windows 10 or 11, and a music app that loads VST3 effects, such
 
 To install
 1. Close your music app.
-2. Open "Silver Lining @VERSION@ Setup.exe". It replaces an earlier Silver Lining.
+2. Open "Silver Lining @VERSION@ Setup.exe". It removes every earlier Silver Lining. Your songs,
+   settings and presets stay.
 3. Windows may say "Windows protected your PC", because the installer is not signed.
    If you downloaded it from https://github.com/graavis/silver-lining, choose More info, then Run anyway.
 4. Open your music app and find Silver Lining among the VST3 effects. If it is missing, rescan plug-ins
