@@ -25,23 +25,23 @@ Silver Lining goes on a song, a group or a single track. Pick a flavor, drag the
 
 <div align="center">
 
-<a href="docs/listen/tour.mp4"><img src="docs/pictures/off.webp" width="560" alt="Silver Lining switched off and gray. Click to play the before and after video."></a>
+<a href="docs/listen/tour.mp4?raw=true"><img src="docs/pictures/off.webp" width="560" alt="Silver Lining switched off and gray. Click to download the before and after video."></a>
 
-**[▶ Play the before and after](docs/listen/tour.mp4)** (35 seconds, sound on)
+**[▶ Get the before and after](docs/listen/tour.mp4?raw=true)** (35 seconds, sound on, small video)
 
 </div>
 
 First you get the song with Silver Lining off, all gray and sad. Then it comes on and goes through A, B, C and D. Same four bars every time, and no knobs were touched.
 
-Or take the whole song, one version at a time:
+GitHub refuses to play files from a page like this one, so a click downloads a small video and you play it yourself, like it's 2004. The whole song, one version at a time:
 
 | | | What to listen for |
 |---|---|---|
-| ▶ | [**Before**](docs/listen/before.mp4) | Mud, a blanket over the speakers, everyone standing in the same spot |
-| ▶ | [**A Warm**](docs/listen/a-warm.mp4) | Thicker, rounder, softer on top |
-| ▶ | [**B Punch**](docs/listen/b-punch.mp4) | Less mud, and the drums step forward |
-| ▶ | [**C Shine**](docs/listen/c-shine.mp4) | The blanket comes off |
-| ▶ | [**D Dirt**](docs/listen/d-dirt.mp4) | The middle gets dense and a bit rude |
+| ▶ | [**Before**](docs/listen/before.mp4?raw=true) | Mud, a blanket over the speakers, everyone standing in the same spot |
+| ▶ | [**A Warm**](docs/listen/a-warm.mp4?raw=true) | Thicker, rounder, softer on top |
+| ▶ | [**B Punch**](docs/listen/b-punch.mp4?raw=true) | Less mud, and the drums step forward |
+| ▶ | [**C Shine**](docs/listen/c-shine.mp4?raw=true) | The blanket comes off |
+| ▶ | [**D Dirt**](docs/listen/d-dirt.mp4?raw=true) | The middle gets dense and a bit rude |
 
 <sub>About the song: it's called "The Cloud Has Never Been to Illinois (It Is a Linux Server)". Nobody played it. It's twinkly guitars, bass, drums and the legally required trumpet, all calculated by a script and then mixed badly on purpose. Everything you hear and see in the videos is the real plugin at its default settings, and all five versions are within 0.6 LU of each other in loudness.</sub>
 
@@ -71,8 +71,8 @@ Each one is a different sound with its own starting point, and its own colors, b
 
 | | |
 |:---:|:---:|
-| <a href="docs/listen/a-warm.mp4"><img src="docs/pictures/a-warm.webp" alt="A Warm: yellow, coral and blue"></a><br>**A Warm**<br>Thick lows and a soft top | <a href="docs/listen/b-punch.mp4"><img src="docs/pictures/b-punch.webp" alt="B Punch: pink, orange and lilac"></a><br>**B Punch**<br>Tight, forward, drums jump out |
-| <a href="docs/listen/c-shine.mp4"><img src="docs/pictures/c-shine.webp" alt="C Shine: mint, sky blue and pink"></a><br>**C Shine**<br>Bright, wide and open | <a href="docs/listen/d-dirt.mp4"><img src="docs/pictures/d-dirt.webp" alt="D Dirt: peach, green and blue"></a><br>**D Dirt**<br>Dense and gritty, crunchy when Heat is all the way up |
+| <a href="docs/listen/a-warm.mp4?raw=true"><img src="docs/pictures/a-warm.webp" alt="A Warm: yellow, coral and blue"></a><br>**A Warm**<br>Thick lows and a soft top | <a href="docs/listen/b-punch.mp4?raw=true"><img src="docs/pictures/b-punch.webp" alt="B Punch: pink, orange and lilac"></a><br>**B Punch**<br>Tight, forward, drums jump out |
+| <a href="docs/listen/c-shine.mp4?raw=true"><img src="docs/pictures/c-shine.webp" alt="C Shine: mint, sky blue and pink"></a><br>**C Shine**<br>Bright, wide and open | <a href="docs/listen/d-dirt.mp4?raw=true"><img src="docs/pictures/d-dirt.webp" alt="D Dirt: peach, green and blue"></a><br>**D Dirt**<br>Dense and gritty, crunchy when Heat is all the way up |
 
 ## Evidence of genuine thought
 
