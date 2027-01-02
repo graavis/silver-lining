@@ -91,15 +91,20 @@ Var Left        ; an older copy that could not be removed
 Var Found
 !macro HasText file text            ; $Found = 1 if the file contains the text
   StrCpy $Found 0
-  ${If} ${FileExists} "${file}"
-    nsExec::Exec '"$SYSDIR\findstr.exe" /m /i /l /c:"${text}" "${file}"'
-    Pop $Found
-    ${If} $Found == 0
+  ; findstr can't open a path with letters outside the computer's own character set, such as the "ā" in "Dāvis".
+  ; So it gets a copy with a plain name, in the current folder.
+  Push $0
+  System::Call 'kernel32::CopyFileW(w "${file}", w "$PLUGINSDIR\check", i 0) i .r0'
+  ${If} $0 <> 0
+    nsExec::Exec '"$SYSDIR\findstr.exe" /m /i /l /c:"${text}" check'
+    Pop $0
+    ${If} $0 == 0
       StrCpy $Found 1
-    ${Else}
-      StrCpy $Found 0
     ${EndIf}
+    SetFileAttributes "$PLUGINSDIR\check" NORMAL
+    Delete "$PLUGINSDIR\check"
   ${EndIf}
+  Pop $0
 !macroend
 
 Function CleanFolder                ; the folder is on the stack
@@ -203,6 +208,8 @@ FunctionEnd
 
 Section
   StrCpy $Left ""
+  InitPluginsDir
+  SetOutPath "$PLUGINSDIR"
   Push "$COMMONFILES64\VST3"
   Call CleanFolder
   Push "$COMMONFILES32\VST3"
@@ -223,6 +230,7 @@ Section
   ${Loop}
   FindClose $R6
   SetShellVarContext all
+  SetOutPath "$TEMP"
   ${If} $Left != ""
     SetErrorLevel 2
     Abort "The new version was not installed, because an older one is in the way: $Left"
